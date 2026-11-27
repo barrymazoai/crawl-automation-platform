@@ -4,6 +4,7 @@ import {
   type BrandEnrichmentParts,
 } from "./brand-enrichment-parts.js";
 import { siblingReuseService } from "./sibling-reuse-parts.js";
+import { buildJournalPrune } from "./journal-prune-parts.js";
 import { filesService } from "./product-files-parts.js";
 import { registerActivityPolicies } from "./activities/activity-policies.js";
 import { persistedWorkerRegistry } from "./channel-registry.js";
@@ -67,6 +68,8 @@ import {
 export interface WorkerParts extends CoreParts {
   brandEnrichment: Promise<BrandEnrichmentParts>;
   resourceHealth: ResourceHealthRunner;
+  /** Null unless this worker's config names a journal prune. */
+  journalPrune: ReturnType<typeof buildJournalPrune>;
   /** The label steps (only built when a label role first uses them). */
   label: LabelParts;
   labelTasks: LabelTasks;
@@ -118,6 +121,7 @@ export async function buildContainer(config: WorkerConfig): Promise<Parts> {
       .singleton()
       .disposer(closeBrandEnrichmentParts),
     resourceHealth: asFunction(buildResourceHealth).singleton(),
+    journalPrune: asFunction(buildJournalPrune).singleton(),
   });
   return container;
 }

@@ -3,6 +3,7 @@ import {
   validateBrandEnrichmentSettings,
 } from "./brand-enrichment-settings.js";
 import { StopSweepSettingsSchema } from "./resources/stop-sweep-settings.js";
+import { WorkerJournalPruneSchema } from "./journal-prune-settings.js";
 import { isAbsolute } from "node:path";
 import type { LabelSettings } from "@crawl-automation/app";
 import {
@@ -155,6 +156,8 @@ export const WorkerConfigSchema = z
     resourceHealth: ResourceHealthConfigSchema.optional(),
     brandEnrichment: BrandEnrichmentSettingsSchema.optional(),
     stopSweep: StopSweepSettingsSchema.optional(),
+    /** The hourly prune of this machine's journal copies already in R2 (one worker per machine; Server 二). */
+    journalPrune: WorkerJournalPruneSchema.optional(),
     /** Listing-only route/options for permit-gated HTTP brand scans; uses storage.r2 for originals. */
     brandScans: ListingFetchSettingsSchema.extend({
       swanson: SwansonBrandScanSettingsSchema.optional(),

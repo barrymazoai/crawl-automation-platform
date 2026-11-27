@@ -48,13 +48,14 @@ async function runWithHealth(context: {
   const redelivery = brandRole ? runBrandRedeliverySweep(parts, signal) : Promise.resolve();
   const productSync = brandRole ? runProductSyncSweep(parts, signal) : Promise.resolve();
   const intake = brandRole ? runBrandRequestIntake(parts, signal) : Promise.resolve();
+  const prune = parts.journalPrune?.run(signal) ?? Promise.resolve();
   const queues = chosen.roles.map((entry) => `${entry.role}:${entry.taskQueue}`);
   parts.log.info({ process: chosen.name, queues }, "worker process running");
   try {
-    await Promise.all([done, monitor, heartbeat, recovery, redelivery, productSync, intake]);
+    await Promise.all([done, monitor, heartbeat, recovery, redelivery, productSync, intake, prune]);
   } finally {
     shutdown();
-    await Promise.allSettled([done, monitor, recovery, redelivery, productSync, intake]);
+    await Promise.allSettled([done, monitor, recovery, redelivery, productSync, intake, prune]);
     parts.log.info({ process: chosen.name }, "worker process stopping");
     await (await heartbeat)?.stop();
   }
