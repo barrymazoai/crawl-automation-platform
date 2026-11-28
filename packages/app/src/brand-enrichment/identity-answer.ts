@@ -4,6 +4,7 @@ import type { BrandEnrichmentRuns, SupplySmartCompanies } from "./ports.js";
 import type { IdentityCandidate } from "./identity-candidates.js";
 import { brandEnrichmentErrors } from "./errors.js";
 import { requireRun } from "./run-records.js";
+import { companyByDomain } from "./company-domain.js";
 
 type IdentityAnswer =
   { action: "same"; companyId: string; reason: string } | { action: "new"; reason: string };
@@ -18,8 +19,9 @@ interface IdentityQuestion {
 
 /**
  * Owner 2026-10-15: a person answers a marketplace brand's look-alike question. "same" links the brand to that
- * listed company and adds the found domain to it, so the next lookup of that domain finds it; "new" creates the
- * company the run held back. Either way the brand's match is written and the product sync sends its products.
+ * listed company through the company's own domain (owner 2026-11-28: it no longer adds the found domain; that is
+ * `addCompanyDomains`); "new" creates the company the run held back. Either way the brand's match is written and the
+ * product sync sends its products.
  */
 export class IdentityAnswerService {
   constructor(
@@ -42,15 +44,15 @@ export class IdentityAnswerService {
         details: { questionId: question.questionId, reason: "not_a_marketplace_identity" },
       });
     }
-    const companyId =
+    const { companyId, domain } =
       answer.action === "same"
         ? await this.same(asked, answer.companyId, signal)
-        : await this.created(asked, signal);
+        : { companyId: await this.created(asked, signal), domain: asked.domain };
     await this.deps.matches.upsert({
       brandId: asked.brandId,
       status: "matched",
       companyId,
-      domain: asked.domain,
+      domain,
       matchedBy: answer.action === "same" ? "person" : "person_new",
       candidates: [],
       checkedAt: (this.deps.now?.() ?? new Date()).toISOString(),
@@ -84,10 +86,13 @@ export class IdentityAnswerService {
         details: { companyId, reason: "not_a_listed_candidate" },
       });
     }
-    await this.deps.companies.addDomains(
-      { companyId, domains: [{ domain: asked.domain, status: "current" }] },
+    // Owner 2026-11-28: the found website can be someone else's (New Age → newageskin.care), so "same" links through
+    // the company's own domain and adds nothing; a domain is added only by `addCompanyDomains`.
+    const candidate = asked.candidates.find((each) => each.companyId === companyId);
+    return companyByDomain(
+      this.deps.companies,
+      { domain: candidate?.domain ?? null, expectedCompanyId: companyId },
       signal,
     );
-    return companyId;
   }
 }

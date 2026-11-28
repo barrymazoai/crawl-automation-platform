@@ -10,6 +10,9 @@ import {
   SpotCheckBrandDecisionSchema,
   RenameCompanySchema,
   MergeCompanySchema,
+  FindCompanySchema,
+  AddCompanyDomainsSchema,
+  LinkBrandSchema,
   brandEnrichmentErrors,
 } from "@crawl-automation/app";
 import { procedure, router, type ApiContext } from "../trpc.js";
@@ -66,6 +69,24 @@ export const brandEnrichmentRouter = router({
   mergeCompany: procedure
     .input(MergeCompanySchema)
     .mutation(async ({ ctx, input }) => (await service(ctx)).corrections.merge(input)),
+  /** Owner 2026-11-28, three separate commands: which company owns a domain (read only)… */
+  findCompany: procedure
+    .input(FindCompanySchema)
+    .query(async ({ ctx, input, signal }) =>
+      (await service(ctx)).corrections.findCompany(input, signal),
+    ),
+  /** …add domains to a company's domain list… */
+  addCompanyDomains: procedure
+    .input(AddCompanyDomainsSchema)
+    .mutation(async ({ ctx, input, signal }) =>
+      (await service(ctx)).corrections.addDomains(input, signal),
+    ),
+  /** …and link our brand to the company that already owns a domain. */
+  linkBrand: procedure
+    .input(LinkBrandSchema)
+    .mutation(async ({ ctx, input, signal }) =>
+      (await service(ctx)).corrections.linkBrand(input, signal),
+    ),
   spotCheck: procedure
     .input(SpotCheckBrandDecisionSchema)
     .mutation(async ({ ctx, input }) => (await service(ctx)).spotCheck(input)),

@@ -1,7 +1,10 @@
 import type { CompanyMerge, CompanyRename } from "@crawl-automation/v3-contracts";
+import type { z } from "zod";
 import type { BrandCompanyRepository } from "../product-sync/ports.js";
+import type { AddCompanyDomainsSchema, FindCompanySchema, LinkBrandSchema } from "./api-model.js";
 import type { BrandEnrichmentRuns, SupplySmartCompanies } from "./ports.js";
 import { brandEnrichmentErrors } from "./errors.js";
+import { companyByDomain } from "./company-domain.js";
 
 /**
  * Owner-approved corrections of companies the marketplace runs created (owner 2026-10-15). Nothing calls these
@@ -14,9 +17,42 @@ export class CompanyCorrectionService {
     private readonly deps: {
       companies: SupplySmartCompanies;
       runs: Pick<BrandEnrichmentRuns, "moveCompany">;
-      matches?: Pick<BrandCompanyRepository, "moveCompany">;
+      matches?: Pick<BrandCompanyRepository, "moveCompany" | "upsert">;
+      now?: () => Date;
     },
   ) {}
+
+  /** Read only: which Supply Smart company a domain belongs to. */
+  findCompany(find: z.infer<typeof FindCompanySchema>, signal = new AbortController().signal) {
+    return this.deps.companies.resolveDomain(find.domain, signal);
+  }
+
+  /** Adds domains to one company's domain list (owner 2026-11-28: never as a side effect of a lookup or a link). */
+  addDomains(
+    addition: z.infer<typeof AddCompanyDomainsSchema>,
+    signal = new AbortController().signal,
+  ) {
+    const { companyId, domains } = addition;
+    return this.deps.companies.addDomains({ companyId, domains }, signal);
+  }
+
+  /** Links our brand to the company that already owns the domain; the company and its domains stay as they are. */
+  async linkBrand(link: z.infer<typeof LinkBrandSchema>, signal = new AbortController().signal) {
+    if (!this.deps.matches) {
+      throw brandEnrichmentErrors.create("BRAND_ENRICHMENT.NOT_CONFIGURED");
+    }
+    const company = await companyByDomain(this.deps.companies, { domain: link.domain }, signal);
+    await this.deps.matches.upsert({
+      brandId: link.brandId,
+      status: "matched",
+      companyId: company.companyId,
+      domain: company.domain,
+      matchedBy: "person",
+      candidates: [],
+      checkedAt: (this.deps.now?.() ?? new Date()).toISOString(),
+    });
+    return { brandId: link.brandId, ...company };
+  }
 
   rename(rename: CompanyRename, signal = new AbortController().signal) {
     return this.deps.companies.rename(rename, signal);

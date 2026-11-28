@@ -55,3 +55,22 @@ export const SpotCheckBrandDecisionSchema = z.strictObject({
   note: z.string().trim().max(2000).optional(),
 });
 export { CompanyUnlinkSchema as UnlinkBrandCompanySchema };
+
+/** Owner 2026-11-28: looking a company up (read only) and adding a domain to it (a write) are separate commands. */
+const Domain = z.string().trim().min(1).max(500);
+export const FindCompanySchema = z.strictObject({ domain: Domain });
+/** Adds these domains to the company's domain list; nothing else changes. */
+export const AddCompanyDomainsSchema = z.strictObject({
+  companyId: z.uuid(),
+  domains: z
+    .array(z.strictObject({ domain: Domain, status: z.enum(["current", "former"]) }))
+    .min(1)
+    .max(50),
+  reason: z.string().trim().min(1).max(2000),
+});
+/** Links our brand to the company that already owns `domain`; no company or domain list changes. */
+export const LinkBrandSchema = z.strictObject({
+  brandId: z.uuid(),
+  domain: Domain,
+  reason: z.string().trim().min(1).max(2000),
+});
