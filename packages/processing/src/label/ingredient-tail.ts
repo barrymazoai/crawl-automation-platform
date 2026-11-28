@@ -11,8 +11,14 @@ export interface IngredientTail {
   noise: IngredientPart | null;
 }
 
-const DECLARATION =
-  /(?:^|[.;]\s*|\s+\*+\s*|\s+)(?:contains\s*:|may\s+contain\b|manufactured\s+(?:in|on)\b|processed\s+(?:in|on)\b|shared\s+equipment)/gi;
+// KAN-301 (2026-11-28): "may contain" as EU labels print it too — Italian "Può contenere tracce di" (Enervit), French
+// "Peut contenir", German "Kann Spuren von … enthalten", Spanish "Puede contener".
+const MAY_CONTAIN = String.raw`may\s+contain|pu[oò]\s+contenere|peut\s+contenir|kann\s+spuren|puede\s+contener`;
+const DECLARATION = new RegExp(
+  String.raw`(?:^|[.;]\s*|\s+\*+\s*|\s+)(?:contains\s*:|(?:${MAY_CONTAIN})\b|manufactured\s+(?:in|on)\b|processed\s+(?:in|on)\b|shared\s+equipment)`,
+  "giu",
+);
+const KEYWORD = new RegExp(String.raw`contains|${MAY_CONTAIN}|manufactured|processed|shared`, "iu");
 const FRENCH_LABEL = /\bingr[eé]dients?\s*:/gi;
 
 function part(text: string, start: number, end: number): IngredientPart | null {
@@ -49,7 +55,7 @@ function firstFrenchLabel(text: string): number | null {
 
 function firstDeclaration(text: string): number | null {
   for (const match of text.matchAll(DECLARATION)) {
-    const keyword = match[0].search(/contains|may\s+contain|manufactured|processed|shared/i);
+    const keyword = match[0].search(KEYWORD);
     const start = match.index + keyword;
     if (outsideBrackets(text, start)) {
       return start;

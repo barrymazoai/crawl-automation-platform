@@ -17,19 +17,37 @@ export function labelImageIntegrityFindings(candidate: LabelImageCandidate): Lab
   return findings;
 }
 
+const DASHES = "–—-";
+/** A list printed with spaced dashes between its items: at least two spaced en or em dashes outside brackets. */
+function dashSeparated(block: string): boolean {
+  let depth = 0, found = 0;
+  for (let i = 0; i < block.length; i++) {
+    const c = block[i]!;
+    if (c === "(" || c === "[") depth++;
+    if (c === ")" || c === "]") depth--;
+    if (depth === 0 && (c === "–" || c === "—") && /\s/.test(block[i - 1] ?? "") && /\s/.test(block[i + 1] ?? "")) found++;
+  }
+  return found >= 2;
+}
+
 /** Split the original IMAGE transcription only, retaining parenthesized subingredients. */
 export function splitLabelIngredients(printed: string): string[] {
   // A line that opens with a parenthesis describes the item above it ("whey protein blend 74.9%" / "(instantised with
   // lecithin)", The Whole Truth whey, 2026-11-08): it continues that item, it is no item of its own.
   const block = printed.replace(/\s*\n(?=\s*\()/g, " ");
+  const dashes = dashSeparated(block);
   const parts: string[] = [], stack: string[] = []; let start = 0;
   for (let i = 0; i < block.length; i++) {
-    const c = block[i];
+    const c = block[i]!;
     if (c === "(" || c === "[") stack.push(c);
     if (c === ")" || c === "]") { if (stack.pop() !== (c === ")" ? "(" : "[")) throw Error("LABEL.INGREDIENT_BOUNDARY"); }
     // A line break between items (a list printed one item per line, copied with its breaks; owner 2026-11-08) is a
-    // separator like a comma; a break right after a comma or before one adds no item.
-    if ((c === "," || c === ";" || c === "\n") && stack.length === 0) {
+    // separator like a comma; a break right after a comma or before one adds no item. KAN-301 (2026-11-28): a comma
+    // between two digits is a decimal comma ("L-Arginin 83,3 %", Doppelherz) or a thousands one ("1,000 mg"), and a
+    // spaced dash separates items where the list is printed that way ("maltitoli – Proteine del latte", Enervit).
+    const decimal = c === "," && /\d/.test(block[i - 1] ?? "") && /\d/.test(block[i + 1] ?? "");
+    const dash = dashes && DASHES.includes(c) && /\s/.test(block[i - 1] ?? "") && /\s/.test(block[i + 1] ?? "");
+    if (((c === "," && !decimal) || c === ";" || c === "\n" || dash) && stack.length === 0) {
       const part = block.slice(start, i).trim();
       if (part || c !== "\n") parts.push(part);
       start = i + 1;
