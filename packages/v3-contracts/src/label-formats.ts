@@ -386,7 +386,12 @@ const FR_FOOD_SUPPLEMENT_1: LabelFormat = {
     /^composition\s+((?:pour|par)\s+.+?)\s*:?$/i,
     /^ingr[ée]dients?\s+actifs?\s*\(\s*((?:pour|par)\s+[^)]+?)\s*\)\s*:?$/i,
     /^((?:une?|1)\s*(?:g[ée]lule|comprim[ée]|capsule|gomme|sachet|ampoule|stick|dose))\s+contient\s*:?$/i,
-    /^(?:conseils?\s+d['’]\s*utilisation|mode\s+d['’]\s*emploi|posologie|dose\s+journali[eè]re\s+recommand[ée]e)\s*:?\s*(.+)$/i,
+    // KAN-301 (2026-11-28): directions are a sentence; only its dose («Prendre 3 gélules par jour…» → «3 gélules»)
+    // is the serving, and a sentence without one gives none.
+    /^(?:conseils?\s+d['’]\s*utilisation|mode\s+d['’]\s*emploi|posologie)\b[\s.:]*(?:.*?\s)?((?:\d+(?:[.,]\d+)?|une?|deux|trois|quatre)\s+(?:g[ée]lules?|comprim[ée]s?|capsules?|gommes?|sachets?|ampoules?|sticks?|doses?|barres?|cuill[eè]res?(?:\s+[àa]\s+(?:caf[ée]|soupe))?|ml|g)(?![\p{L}]))/iu,
+    /^dose\s+journali[eè]re\s+recommand[ée]e\s*:?\s*(.+)$/i,
+    // Directions without a dose stay a serving line (never a table row), with no serving read from them.
+    /^(?:conseils?\s+d['’]\s*utilisation|mode\s+d['’]\s*emploi|posologie)\b/i,
   ],
   continuation: [/^\(.+\)$/],
   preparedFrom: none,
@@ -445,7 +450,11 @@ const IT_FOOD_SUPPLEMENT_1: LabelFormat = {
   ],
   servingFor: [
     /^((?:una|un|1)\s*(?:\(\s*1\s*\)\s*)?(?:capsula|compressa|bustina|perla|stick|flaconcino|dose))\s+contiene\s*:?$/i,
-    /^(?:modo|modalit[àa])\s+d['’]\s*uso\s*:?\s*(.+)$/i,
+    // KAN-301 (2026-11-28): Enervit «MODO D'USO. Si consiglia l'assunzione di 1 barretta al giorno. Il prodotto…»
+    // gave the whole sentence; only its dose is the serving («1 barretta»), and a sentence without one gives none.
+    /^(?:modo|modalit[àa])\s+d['’]\s*uso\b[\s.:]*(?:.*?\s)?((?:\d+(?:[.,]\d+)?|una?|due|tre|quattro)\s+(?:capsul[ae]|compress[ae]|bustin[ae]|perl[ae]|stick|flaconcin[io]|barrett[ae]|dos[ei]|misurin[io]|cucchiai(?:o|ni)?|ml|g)(?![\p{L}]))/iu,
+    // Directions without a dose stay a serving line (never a table row), with no serving read from them.
+    /^(?:modo|modalit[àa])\s+d['’]\s*uso\b/i,
     /^(?:uso\s+consigliato|dose\s+giornaliera(?:\s+consigliata)?)\s*:?\s*(.+)$/i,
   ],
   continuation: [/^\(.+\)$/],

@@ -88,7 +88,7 @@ describe("amazon.fr: French food-supplement labels", () => {
         ),
       ),
     ).toEqual({
-      serving: "Prendre 3 gélules par jour avec un verre d'eau.",
+      serving: "3 gélules",
       heading: "DJR* 3 gélules",
       rows: [
         ["nutrient", "Magnésium", "300 mg", "80%"],
@@ -201,6 +201,55 @@ describe("amazon.it: Italian food-supplement labels", () => {
           "Dose Giornaliera: 1-2 Capsule da 0,595 g Cad.",
           "Dosi Giornaliere Per Confezione: 60-30",
           "UNA (1) CAPSULA CONTIENE",
+        ],
+        headers: [],
+      },
+      [
+        [
+          "KSM-66 Ashwagandha® radice* (Withania somnifera L. Dunal.) estratto (12:1) secco idroalcolico titolato 5% (15mg) withanolidi (metodo HPLC)",
+          "300 mg",
+        ],
+      ],
+    );
+    expect(read(transcriptCandidate(wire([table]), policy, ITALY))).toMatchObject({
+      serving: "1-2 Capsule da 0,595 g Cad.",
+      rows: [
+        [
+          "nutrient",
+          "KSM-66 Ashwagandha® radice* (Withania somnifera L. Dunal.) estratto (12:1) secco idroalcolico titolato 5% (15mg) withanolidi (metodo HPLC)",
+          "300 mg",
+          null,
+        ],
+      ],
+    });
+  });
+
+  it.each([
+    // Enervit B0D17R9PXY (KAN-301 trial, 2026-11-28) printed its directions as a sentence.
+    [
+      "MODO D'USO. Si consiglia l'assunzione di 1 barretta al giorno. Il prodotto va consumato",
+      "1 barretta",
+    ],
+    ["Modalità d'uso: si consiglia di assumere 2 compresse al giorno", "2 compresse"],
+    // Directions without a dose give no serving and never become a row.
+    ["Modo d'uso: sciogliere in acqua", null],
+  ])("reads only the dose of Italian directions: %s", (line, serving) => {
+    const table = panel("Informazioni Prodotto", { serving: [line], headers: [] }, [
+      ["Vitamina C", "80 mg"],
+    ]);
+    expect(read(transcriptCandidate(wire([table]), policy, ITALY))).toMatchObject({
+      serving,
+      rows: [["nutrient", "Vitamina C", "80 mg", null]],
+    });
+  });
+
+  it("keeps LongLife's serving when the directions also name one", () => {
+    const table = panel(
+      "Informazioni Prodotto",
+      {
+        serving: [
+          "Dose Giornaliera: 1-2 Capsule da 0,595 g Cad.",
+          "Modo d'uso: 1 capsula al giorno",
         ],
         headers: [],
       },
