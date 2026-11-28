@@ -18,16 +18,24 @@ export function labelImageIntegrityFindings(candidate: LabelImageCandidate): Lab
 }
 
 const DASHES = "–—-";
-/** A list printed with spaced dashes between its items: at least two spaced en or em dashes outside brackets. */
+/**
+ * A list printed with spaced dashes between its items, outside brackets: at least two spaced en or em dashes
+ * (Enervit «maltitoli – Proteine del latte»), or at least two spaced hyphens and no comma between items (Enervit
+ * «FRUTTOSIO (31,5%) - DESTROSIO (28,1%) - …»).
+ */
 function dashSeparated(block: string): boolean {
-  let depth = 0, found = 0;
+  let depth = 0, long = 0, hyphens = 0, commas = 0;
   for (let i = 0; i < block.length; i++) {
     const c = block[i]!;
     if (c === "(" || c === "[") depth++;
     if (c === ")" || c === "]") depth--;
-    if (depth === 0 && (c === "–" || c === "—") && /\s/.test(block[i - 1] ?? "") && /\s/.test(block[i + 1] ?? "")) found++;
+    if (depth !== 0) continue;
+    const spaced = /\s/.test(block[i - 1] ?? "") && /\s/.test(block[i + 1] ?? "");
+    if (spaced && (c === "–" || c === "—")) long++;
+    if (spaced && c === "-") hyphens++;
+    if (c === "," && !(/\d/.test(block[i - 1] ?? "") && /\d/.test(block[i + 1] ?? ""))) commas++;
   }
-  return found >= 2;
+  return long >= 2 || (hyphens >= 2 && commas === 0);
 }
 
 /** Split the original IMAGE transcription only, retaining parenthesized subingredients. */

@@ -65,6 +65,23 @@ describe("EU ingredient lists (KAN-301, 2026-11-28)", () => {
     ]);
   });
 
+  it("splits a comma-free list at spaced hyphens (Enervit B00012NPSG)", () => {
+    expect(
+      splitLabelIngredients(
+        "FRUTTOSIO (31,5%) - DESTROSIO (28,1%) - ACIDIFICANTE: ACIDO CITRICO - SCIROPPO DI GLUCO- SIO-FRUTTOSIO",
+      ),
+    ).toEqual([
+      "FRUTTOSIO (31,5%)",
+      "DESTROSIO (28,1%)",
+      "ACIDIFICANTE: ACIDO CITRICO",
+      "SCIROPPO DI GLUCO- SIO-FRUTTOSIO",
+    ]);
+    // With commas between items, spaced hyphens stay inside an item.
+    expect(
+      splitLabelIngredients("Vitamin C - Ascorbic Acid, Zinc - Citrate, Iron - Fumarate"),
+    ).toEqual(["Vitamin C - Ascorbic Acid", "Zinc - Citrate", "Iron - Fumarate"]);
+  });
+
   it("leaves a single spaced dash and unspaced hyphens alone", () => {
     expect(splitLabelIngredients("Magnesium – as citrate, L-Leucine, Beta-Alanine")).toEqual([
       "Magnesium – as citrate",

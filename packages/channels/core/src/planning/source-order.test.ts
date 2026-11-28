@@ -54,6 +54,14 @@ it.each([
   ["<h3>Plant-Based Ingredients</h3><p>Organic Beet Root Powder, Ribose</p>", true],
   ["<p>Key Ingredients:</p><p>Ashwagandha</p>", true],
   ["<p>Made with clean ingredients</p>", false],
+  // KAN-301 (2026-11-28): Forté Pharma's amazon.fr pages print their list under «Ingrédients»; EU sellers' lists.
+  ["<h3>Ingrédients</h3><p>Maltodextrine, D-mannose (2000mg)</p>", true],
+  ["<p>INGRÉDIENTS (mg en équivalent plante) : Maltodextrine</p>", true],
+  ["<p>Ingredienti: maltodestrine</p>", true],
+  ["<p>Zutaten: Maltodextrin</p>", true],
+  ["<p>Ingredientes:</p><p>Maltodextrina</p>", true],
+  ["<p>Composition</p><p>Each capsule contains</p>", true],
+  ["<p>Une formule avec des ingrédients naturels pour toute la journée.</p>", false],
 ])("detects a label section without claiming completeness: %s", (html, expected) => {
   expect(hasLabelSection(html)).toBe(expected);
 });

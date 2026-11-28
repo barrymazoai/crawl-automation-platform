@@ -42,6 +42,9 @@ const LABEL_HEADING = new RegExp(
     String.raw`(?:Other|Inactive)\s+Ingredients\b`,
     String.raw`Serving\s+Size\s*:?\s*\d`,
     String.raw`Amount\s+Per\s+Serving\b`,
+    // KAN-301 (2026-11-28): amazon.fr pages print «Ingrédients» (Forté Pharma: 16 of 20 trial products had their list
+    // only there), and EU sellers write their list in Italian, German or Spanish on English pages too.
+    String.raw`(?:Ingrédients|Ingredienti|Zutaten|Ingredientes|Composition)\b[^\n]{0,40}(?::|$)`,
   ]
     .map((heading) => String.raw`(?:^|\n)\s*${heading}`)
     .join("|"),

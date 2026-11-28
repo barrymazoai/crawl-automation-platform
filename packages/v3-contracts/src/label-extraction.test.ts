@@ -62,7 +62,8 @@ it("reads French and Italian ingredient headings only in their own formats (KAN-
   const it = ["us-facts/1", "in-nutritional-information/3", "it-food-supplement/1"] as const;
   const es = ["us-facts/1", "in-nutritional-information/3", "es-food-supplement/1"] as const;
   // Novoma B07DFTD7BW "Ingrédients :", Granions B0CL9M1SSF "INGRÉDIENTS".
-  for (const heading of ["Ingrédients :", "INGRÉDIENTS", "Autres ingrédients :", "Liste des ingrédients"]) {
+  // Nutrimea B0HHPKPQZS "INGRÉDIENTS (pour 4 gélules)" (KAN-301 trial, 2026-11-28).
+  for (const heading of ["Ingrédients :", "INGRÉDIENTS", "Autres ingrédients :", "Liste des ingrédients", "INGRÉDIENTS (pour 4 gélules)"]) {
     expect(isIngredientHeading(heading, fr)).toBe(true);
     expect(isIngredientHeading(heading)).toBe(false);
     expect(isIngredientHeading(heading, es)).toBe(false);
