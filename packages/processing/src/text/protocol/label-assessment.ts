@@ -39,12 +39,14 @@ export function textAssessmentCodes(
  */
 export function normalizeCompositionIngredients(
   candidate: LabelTextCandidate,
-  market: { rules: Pick<MarketLabelRules, "textCandidate">; formats: readonly LabelFormatId[] },
+  rules: Pick<MarketLabelRules, "textCandidate">,
+  request: { formats?: readonly LabelFormatId[] | undefined; text: string },
 ): void {
+  const formats = request.formats ?? [];
   // KAN-243: the market's own reading first (India: a composition's made-up-with rows leave the formula), and the
   // formats some label rules read (a German ingredient heading) named on the answer.
-  Object.assign(candidate, labelFormatsOfCandidate(market.formats));
-  market.rules.textCandidate(candidate, market.formats);
+  Object.assign(candidate, labelFormatsOfCandidate(formats));
+  rules.textCandidate(candidate, formats, request.text);
   if (candidate.ingredientsComplete && compositionIsTheIngredients(candidate)) {
     candidate.ingredientsComplete = false;
   }

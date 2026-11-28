@@ -153,7 +153,11 @@ const FRENCH_FACTS_TABLE_HEADER = /actifs?|\bpour\b|\bpar\b|\bvnr\b|\bar\b|\bdj[
 function isFrenchIngredientHeading(text: string): boolean {
   // KAN-301 (2026-11-28): «INGRÉDIENTS (pour 4 gélules)» names the serving its list is printed for; only that
   // bracket is set aside, a table header («Ingrédients actifs pour 2 gélules | VNR») is still refused.
-  const heading = text.replace(/\s*\(\s*pour\s[^()]{1,40}\)\s*:?\s*$/iu, "");
+  // «INGRÉDIENTS (par dose journalière) :» and «INGRÉDIENTS mg par dose journalière :» (Forté Pharma pages) too.
+  const heading = text.replace(
+    /\s*(?:\(\s*(?:pour|par)\s[^()]{1,40}\)|(?:mg\s+)?par\s+dose\s+journali[eè]re)\s*:?\s*$/iu,
+    "",
+  );
   return (
     FRENCH_INGREDIENT_HEADING.test(heading) && !FRENCH_FACTS_TABLE_HEADER.test(heading) && text.length <= 80
   );

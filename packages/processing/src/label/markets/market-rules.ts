@@ -20,6 +20,7 @@ import { sameIngredientsFormula } from "@crawl-automation/v3-contracts";
 import type { TranscriptRow } from "../transcript/html-transcript.js";
 import { compositionRows, compositionTextRows, compositionWire } from "./india-composition.js";
 import { withoutIngredientTotal } from "./india-ingredient-total.js";
+import { franceRules } from "./france-text.js";
 
 type Panel = LabelTranscriptWire["panels"][number];
 
@@ -29,7 +30,7 @@ type Panel = LabelTranscriptWire["panels"][number];
  * points; a market is chosen by the label formats its channel reads (amazon-in: India; every other channel: US).
  */
 export interface MarketLabelRules {
-  readonly market: "us" | "in";
+  readonly market: "us" | "in" | "fr";
   /** Image copy: the panels the copy rules read, from the panels a copy holds (after the shared choices). */
   copyPanels(panels: readonly Panel[]): readonly Panel[];
   /**
@@ -62,9 +63,17 @@ export interface MarketLabelRules {
   /** Merge: a page's formula that differs from an image's formula yields to the label (a warning, no Review). */
   readonly pageFormulaYields: boolean;
   /** Web text: the answer as this market's labels print it, before it is checked. */
-  textCandidate(candidate: LabelTextCandidate, formats: readonly LabelFormatId[]): void;
+  textCandidate(
+    candidate: LabelTextCandidate,
+    formats: readonly LabelFormatId[],
+    text: string,
+  ): void;
   /** Web text: the label check codes this market keeps for this answer (all of them by default). */
-  textCodes(candidate: LabelTextCandidate, codes: readonly string[], text: string): string[];
+  textCodes(
+    candidate: LabelTextCandidate,
+    codes: readonly string[],
+    at: { text: string; policyVersion: string },
+  ): string[];
 }
 
 /** The US rules: every label rule exactly as before markets existed. */
@@ -111,6 +120,9 @@ export const INDIA_RULES: MarketLabelRules = {
   pageFormulaYields: true,
 };
 
+/** France (amazon.fr, KAN-301 owner 2026-11-28): the India rules plus the French page text rules. */
+export const FRANCE_RULES: MarketLabelRules = franceRules(INDIA_RULES);
+
 /** The market of a product's label sources: the formats its images and page text are read in. */
 export function sourcesMarket(
   sources: readonly (
@@ -147,5 +159,8 @@ export function marketAmountPositions(
 
 /** The rules of the market whose label formats these are; US when absent or US-only. */
 export function marketRules(formats: readonly LabelFormatId[] | undefined): MarketLabelRules {
-  return isUsOnlyFormats(formats) ? US_RULES : INDIA_RULES;
+  if (isUsOnlyFormats(formats)) {
+    return US_RULES;
+  }
+  return formats?.includes("fr-food-supplement/1") ? FRANCE_RULES : INDIA_RULES;
 }

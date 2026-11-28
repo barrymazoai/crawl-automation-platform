@@ -64,7 +64,7 @@ export function decodeLabelText(request: LabelTextRequest): DecodedLabel {
   normalizeNoFactsIngredientList(candidate, text, scope.range);
   separateTextIngredientDeclarations(candidate);
   const market = marketRules(request.formats);
-  normalizeCompositionIngredients(candidate, { rules: market, formats: request.formats ?? [] });
+  normalizeCompositionIngredients(candidate, market, request);
   return validateCandidate({
     candidate,
     text,
@@ -105,7 +105,7 @@ function validateCandidate(input: {
     codes.add(labelValidationErrors.code("LABEL.EXTRACTION_INCOMPLETE"));
   }
   const warnings = candidateWarnings(candidate, text, assessment.warnings);
-  const kept = new Set(input.market.textCodes(candidate, [...codes], text));
+  const kept = new Set(input.market.textCodes(candidate, [...codes], { text, policyVersion }));
   const status = candidateStatus({ candidate, assessment, codes: kept });
   return { candidate, status, codes: [...kept], warnings };
 }
