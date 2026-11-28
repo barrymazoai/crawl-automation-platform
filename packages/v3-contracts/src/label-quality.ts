@@ -54,7 +54,10 @@ export function splitLabelIngredients(printed: string): string[] {
     // between two digits is a decimal comma ("L-Arginin 83,3 %", Doppelherz) or a thousands one ("1,000 mg"), and a
     // spaced dash separates items where the list is printed that way ("maltitoli – Proteine del latte", Enervit).
     const decimal = c === "," && /\d/.test(block[i - 1] ?? "") && /\d/.test(block[i + 1] ?? "");
-    const dash = dashes && DASHES.includes(c) && /\s/.test(block[i - 1] ?? "") && /\s/.test(block[i + 1] ?? "");
+    // A dash right before a bracket ("VITAMINA E - (ACETATO DI D-ALFA-TOCOFERILE)") describes the item above it.
+    const dash =
+      dashes && DASHES.includes(c) && /\s/.test(block[i - 1] ?? "") && /\s/.test(block[i + 1] ?? "") &&
+      !block.slice(i + 1).trimStart().startsWith("(");
     if (((c === "," && !decimal) || c === ";" || c === "\n" || dash) && stack.length === 0) {
       const part = block.slice(start, i).trim();
       if (part || c !== "\n") parts.push(part);

@@ -76,6 +76,12 @@ describe("EU ingredient lists (KAN-301, 2026-11-28)", () => {
       "ACIDIFICANTE: ACIDO CITRICO",
       "SCIROPPO DI GLUCO- SIO-FRUTTOSIO",
     ]);
+    // A hyphen before a bracket joins the bracket to its item (Enervit B0F1YNT1KY, 2026-11-28).
+    expect(
+      splitLabelIngredients(
+        "MALTODESTRINA - AROMA NATURALE - VITAMINA E - (ACETATO DI D-ALFA-TOCOFERILE).",
+      ),
+    ).toEqual(["MALTODESTRINA", "AROMA NATURALE", "VITAMINA E - (ACETATO DI D-ALFA-TOCOFERILE)."]);
     // With commas between items, spaced hyphens stay inside an item.
     expect(
       splitLabelIngredients("Vitamin C - Ascorbic Acid, Zinc - Citrate, Iron - Fumarate"),
