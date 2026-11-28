@@ -13,6 +13,7 @@ import {
   FindCompanySchema,
   AddCompanyDomainsSchema,
   LinkBrandSchema,
+  CreateCompanySchema,
   brandEnrichmentErrors,
 } from "@crawl-automation/app";
 import { procedure, router, type ApiContext } from "../trpc.js";
@@ -80,6 +81,12 @@ export const brandEnrichmentRouter = router({
     .input(AddCompanyDomainsSchema)
     .mutation(async ({ ctx, input, signal }) =>
       (await service(ctx)).corrections.addDomains(input, signal),
+    ),
+  /** …create a company with its official website when no company owns that domain… */
+  createCompany: procedure
+    .input(CreateCompanySchema)
+    .mutation(async ({ ctx, input, signal }) =>
+      (await service(ctx)).corrections.createCompany(input, signal),
     ),
   /** …and link our brand to the company that already owns a domain. */
   linkBrand: procedure

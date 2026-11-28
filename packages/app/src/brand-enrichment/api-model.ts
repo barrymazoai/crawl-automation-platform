@@ -74,3 +74,9 @@ export const LinkBrandSchema = z.strictObject({
   domain: Domain,
   reason: z.string().trim().min(1).max(2000),
 });
+/** Creates a company with this official website; refused when the domain already belongs to a company. */
+export const CreateCompanySchema = z.strictObject({
+  name: z.string().trim().min(1).max(500),
+  website: Domain,
+  reason: z.string().trim().min(1).max(2000),
+});

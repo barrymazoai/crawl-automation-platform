@@ -1,10 +1,16 @@
 import type { CompanyMerge, CompanyRename } from "@crawl-automation/v3-contracts";
 import type { z } from "zod";
 import type { BrandCompanyRepository } from "../product-sync/ports.js";
-import type { AddCompanyDomainsSchema, FindCompanySchema, LinkBrandSchema } from "./api-model.js";
+import type {
+  AddCompanyDomainsSchema,
+  CreateCompanySchema,
+  FindCompanySchema,
+  LinkBrandSchema,
+} from "./api-model.js";
 import type { BrandEnrichmentRuns, SupplySmartCompanies } from "./ports.js";
 import { brandEnrichmentErrors } from "./errors.js";
 import { companyByDomain } from "./company-domain.js";
+import { brandCompanyDomain } from "../product-sync/brand-company-model.js";
 
 /**
  * Owner-approved corrections of companies the marketplace runs created (owner 2026-10-15). Nothing calls these
@@ -34,6 +40,22 @@ export class CompanyCorrectionService {
   ) {
     const { companyId, domains } = addition;
     return this.deps.companies.addDomains({ companyId, domains }, signal);
+  }
+
+  /** A new visible company with this website; refused when the domain is already a company's (no duplicates). */
+  async createCompany(
+    create: z.infer<typeof CreateCompanySchema>,
+    signal = new AbortController().signal,
+  ) {
+    const domain = brandCompanyDomain(create.website);
+    const found = domain ? await this.deps.companies.resolveDomain(domain, signal) : null;
+    if (!domain || found?.status !== "unmatched") {
+      throw brandEnrichmentErrors.create("BRAND_ENRICHMENT.INVALID_MATCH", {
+        details: { domain, reason: "domain_already_known", resolution: found },
+      });
+    }
+    const website = `https://${domain}`;
+    return this.deps.companies.create({ name: create.name, website, isNutrition: true }, signal);
   }
 
   /** Links our brand to the company that already owns the domain; the company and its domains stay as they are. */

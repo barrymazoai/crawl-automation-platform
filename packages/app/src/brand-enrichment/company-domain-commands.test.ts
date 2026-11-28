@@ -136,3 +136,27 @@ describe('identity answer "same" (owner 2026-11-28)', () => {
     }
   });
 });
+
+describe("createCompany (owner 2026-11-28: no Caregen yet → create Caregen)", () => {
+  it("creates a company only when no company owns the website's domain", async () => {
+    const { fakes, matches } = setup();
+    const runs = (await seededRuns()).runs;
+    const service = new CompanyCorrectionService({ companies: fakes, runs, matches });
+    const create = {
+      name: "Caregen",
+      website: "https://www.caregen.co.kr/",
+      reason: "ProGsterol's maker",
+    };
+    await service.createCompany(create, signal);
+    expect(fakes.resolveDomain).toHaveBeenCalledWith("caregen.co.kr", signal);
+    expect(fakes.create).toHaveBeenCalledWith(
+      { name: "Caregen", website: "https://caregen.co.kr", isNutrition: true },
+      signal,
+    );
+    fakes.resolveDomain.mockResolvedValueOnce(matched(NEW_AGE, "Caregen"));
+    await expect(service.createCompany(create, signal)).rejects.toMatchObject({
+      code: "BRAND_ENRICHMENT.INVALID_MATCH",
+    });
+    expect(fakes.create).toHaveBeenCalledOnce();
+  });
+});
