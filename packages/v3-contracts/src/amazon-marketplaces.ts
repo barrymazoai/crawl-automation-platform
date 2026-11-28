@@ -54,6 +54,22 @@ export const AMAZON_MARKETPLACES = {
     countryCode: "ES",
     currency: "EUR",
   },
+  // KAN-301 (owner 2026-11-27): France and Italy, for the local brands Stratum's trial asks for
+  // (docs/plans/KAN-301-fr-it-research.md). amazon.fr answers only in French (9 of 9 pages delivered to Paris 75001);
+  // amazon.it in English with ?language=en_GB (11 of 12 delivered to Milan, one to Germany). Supply Smart's allow list
+  // has amazon.fr and amazon.it (docs/plans/KAN-243-uk-plan.md §0).
+  "amazon-fr": {
+    marketplace: "amazon.fr",
+    origin: "https://www.amazon.fr",
+    countryCode: "FR",
+    currency: "EUR",
+  },
+  "amazon-it": {
+    marketplace: "amazon.it",
+    origin: "https://www.amazon.it",
+    countryCode: "IT",
+    currency: "EUR",
+  },
 } as const;
 
 export type AmazonChannel = keyof typeof AMAZON_MARKETPLACES;
@@ -65,6 +81,8 @@ export const FOREIGN_AMAZON_CHANNELS = [
   "amazon-ca",
   "amazon-de",
   "amazon-es",
+  "amazon-fr",
+  "amazon-it",
 ] as const;
 export type ForeignAmazonChannel = (typeof FOREIGN_AMAZON_CHANNELS)[number];
 /** Every Amazon storefront channel, amazon.com first: the one list other channel lists are built from. */
@@ -119,10 +137,13 @@ const LABEL_LANGUAGES: Partial<Record<AmazonChannel, LabelLanguage>> = {
   "amazon-de": "de",
   // amazon.es (owner 2026-11-13): the stickers' English (UK) section when printed, otherwise their Spanish (ES) one.
   "amazon-es": "es",
+  // KAN-301 (owner 2026-11-27): the English (UK) section when printed, otherwise the French or Italian label.
+  "amazon-fr": "fr",
+  "amazon-it": "it",
 };
 
 /** A language labels are copied in other than English. */
-export type LabelLanguage = "de" | "es";
+export type LabelLanguage = "de" | "es" | "fr" | "it";
 
 /** The language a channel's labels are printed in, or null for English. */
 export function labelLanguageOf(channel: string): LabelLanguage | null {

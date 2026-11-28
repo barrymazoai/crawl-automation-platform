@@ -118,6 +118,7 @@ export function amazonSiteAdapter(site: AmazonSite): ChannelAdapter<AmazonRender
     formulaFamily: site === AMAZON_US ? "amazon-asin" : `${site.channel}-asin`,
     captureModes: ["http"],
     httpPolicy: httpPolicy(site),
+    ...(site.retryDeliveryAbroad ? { retryOnceOn: ["AMAZON.DELIVERY_ABROAD"] } : {}),
     fileOrigins: AMAZON_FILE_ORIGINS,
     productAddress: (raw) => amazonProductAddress(raw, site),
     productUrl: (asin) => amazonProductUrl(asin, site),

@@ -1,4 +1,7 @@
 import { AMAZON_MARKETPLACES, type AmazonChannel } from "@crawl-automation/v3-contracts";
+import { ENGLISH, FRENCH, type AmazonWords } from "./site-words.js";
+
+export { ENGLISH, FRENCH, type AmazonWords } from "./site-words.js";
 
 /**
  * KAN-243: what differs between Amazon storefronts. Selectors, galleries, variations, Best Sellers Rank, the sales
@@ -22,7 +25,9 @@ export interface AmazonSite {
     | "amazon-uk-rendered/1"
     | "amazon-ca-rendered/1"
     | "amazon-de-rendered/1"
-    | "amazon-es-rendered/1";
+    | "amazon-es-rendered/1"
+    | "amazon-fr-rendered/1"
+    | "amazon-it-rendered/1";
   /**
    * KAN-243 (owner 2026-11-07): the longest side, in pixels, gallery images are downloaded at; null keeps the page's own
    * image URLs. Indian labels print small type on a side of the jar: the page's 1500 px image left Man Matters' panel
@@ -60,6 +65,18 @@ export interface AmazonSite {
    * readers know, with titles translated by Amazon, and link with a `/-/en/` path prefix).
    */
   language: "en_GB" | null;
+  /** The words its pages print, in that language (amazon.fr: French; every other storefront: English). */
+  words: AmazonWords;
+  /**
+   * KAN-301 (owner 2026-11-27): a brand scan keeps a search card without a price in its listing but does not queue
+   * it (a product without a price is not collected). Off on amazon.com, whose scans stay as they were.
+   */
+  scanPricedOnly: boolean;
+  /**
+   * KAN-301 (owner 2026-11-27): a page delivered outside the storefront's country is asked for once more in a new
+   * session (amazon.it: 1 of 12 pages on 2026-11-27, 3 of 8 on 2026-11-10 delivered to Germany). Never a third request.
+   */
+  retryDeliveryAbroad?: true;
 }
 
 export const AMAZON_US: AmazonSite = {
@@ -78,6 +95,8 @@ export const AMAZON_US: AmazonSite = {
   supplementNode: "3760901",
   searchAlias: "hpc",
   language: null,
+  words: ENGLISH,
+  scanPricedOnly: false,
 };
 
 // Real amazon.in pages, 2026-11-04 (docs/plans/KAN-243-india-research.md §4): "₹2,129" in priceToPay's whole part
@@ -98,6 +117,8 @@ export const AMAZON_IN: AmazonSite = {
   supplementNode: "1374489031",
   searchAlias: "hpc",
   language: null,
+  words: ENGLISH,
+  scanPricedOnly: true,
 };
 
 // Real amazon.co.uk pages, 2026-11-10 (docs/plans/KAN-243-uk-plan.md §1): "£9.99" in priceToPay, "Delivering to
@@ -120,6 +141,8 @@ export const AMAZON_UK: AmazonSite = {
   supplementNode: "2826484031",
   searchAlias: "drugstore",
   language: null,
+  words: ENGLISH,
+  scanPricedOnly: true,
 };
 
 // Real amazon.ca pages, 2026-11-11 (docs/plans/KAN-243-canada-plan.md §1): "$7.20 with 15 percent savings" (Canadian
@@ -145,6 +168,8 @@ export const AMAZON_CA: AmazonSite = {
   supplementNode: "6369748011",
   searchAlias: "hpc",
   language: null,
+  words: ENGLISH,
+  scanPricedOnly: false,
 };
 
 // Real amazon.de pages with ?language=en_GB, 2026-11-11 (docs/plans/KAN-243-germany-plan.md §1): "€34.29" split in
@@ -168,6 +193,8 @@ export const AMAZON_DE: AmazonSite = {
   supplementNode: "64374031",
   searchAlias: "drugstore",
   language: "en_GB",
+  words: ENGLISH,
+  scanPricedOnly: true,
 };
 
 // Real amazon.es pages with ?language=en_GB, 2026-11-13 (docs/plans/KAN-243-spain-plan.md §1): the euro price split as
@@ -192,6 +219,57 @@ export const AMAZON_ES: AmazonSite = {
   supplementNode: "4347039031",
   searchAlias: "hpc",
   language: "en_GB",
+  words: ENGLISH,
+  scanPricedOnly: true,
+};
+
+// Real amazon.fr pages, 2026-11-27 (docs/plans/KAN-301-fr-it-research.md §2): French only (?language=en_GB answers HTTP
+// 500), "4,69 €" split as on amazon.de, "Livraison à 75001 Paris" (a five-digit postcode), the French words of
+// FRENCH, no "Date First Available" line. Hygiène et Santé > Vitamines, minéraux et compléments is node 212045031,
+// searched in the `hpc` department (Nutergia's page 1 links page 2 with it).
+export const AMAZON_FR: AmazonSite = {
+  channel: "amazon-fr",
+  origin: AMAZON_MARKETPLACES["amazon-fr"].origin,
+  hosts: /^(?:(?:www|m)\.)?amazon\.fr$/,
+  currency: AMAZON_MARKETPLACES["amazon-fr"].currency,
+  pricePrefix: /(?:€|EUR\s*)/,
+  postalCode: /\b\d{5}\b/g,
+  dateFormats: ["d MMMM yyyy"],
+  parserVersion: "amazon-fr-rendered/1",
+  imageSize: 2560,
+  scanSort: "exact-aware-popularity-rank",
+  scanPages: 2,
+  scanProducts: 50,
+  supplementNode: "212045031",
+  searchAlias: "hpc",
+  language: null,
+  words: FRENCH,
+  scanPricedOnly: true,
+};
+
+// Real amazon.it pages with ?language=en_GB, 2026-11-27 (docs/plans/KAN-301-fr-it-research.md §2): English pages,
+// "€18.20" as on amazon.de, "Delivering to Milan 20121" (one page of twelve: "Deliver to Germany"), "1K+ bought in past
+// month", no "Date First Available" line. Vitamine, minerali e integratori is node 4327246031, searched in the `hpc`
+// department (WeightWorld's and Polase's page 1 link page 2 with it).
+export const AMAZON_IT: AmazonSite = {
+  channel: "amazon-it",
+  origin: AMAZON_MARKETPLACES["amazon-it"].origin,
+  hosts: /^(?:(?:www|m)\.)?amazon\.it$/,
+  currency: AMAZON_MARKETPLACES["amazon-it"].currency,
+  pricePrefix: /(?:€|EUR\s*)/,
+  postalCode: /\b\d{5}\b/g,
+  dateFormats: ["d MMM. yyyy", "d MMMM yyyy"],
+  parserVersion: "amazon-it-rendered/1",
+  imageSize: 2560,
+  scanSort: "exact-aware-popularity-rank",
+  scanPages: 2,
+  scanProducts: 50,
+  supplementNode: "4327246031",
+  searchAlias: "hpc",
+  language: "en_GB",
+  words: ENGLISH,
+  scanPricedOnly: true,
+  retryDeliveryAbroad: true,
 };
 
 export const AMAZON_SITES: Readonly<Record<AmazonChannel, AmazonSite>> = {
@@ -201,4 +279,6 @@ export const AMAZON_SITES: Readonly<Record<AmazonChannel, AmazonSite>> = {
   "amazon-ca": AMAZON_CA,
   "amazon-de": AMAZON_DE,
   "amazon-es": AMAZON_ES,
+  "amazon-fr": AMAZON_FR,
+  "amazon-it": AMAZON_IT,
 };

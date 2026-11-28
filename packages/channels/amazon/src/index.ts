@@ -9,11 +9,16 @@ export {
   AMAZON_CA,
   AMAZON_DE,
   AMAZON_ES,
+  AMAZON_FR,
   AMAZON_IN,
+  AMAZON_IT,
   AMAZON_SITES,
   AMAZON_UK,
   AMAZON_US,
+  ENGLISH,
+  FRENCH,
   type AmazonSite,
+  type AmazonWords,
 } from "./site.js";
 export { amazonBrandScan, amazonSiteBrandScan, type AmazonListingPage } from "./brand-scan.js";
 export {

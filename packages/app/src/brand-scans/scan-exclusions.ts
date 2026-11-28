@@ -1,3 +1,4 @@
+import type { QueuedProduct } from "../queue/queue-model.js";
 import type { BrandListing } from "./scan-listing.js";
 import type { ScanExclusions } from "./scan-model.js";
 
@@ -22,4 +23,25 @@ export function scanExclusions(listing: BrandListing): ScanExclusions | null {
     });
   }
   return { products: items.size, variants: variants.length, items: [...items.values()] };
+}
+
+/**
+ * KAN-301 (owner 2026-11-27): a search card without a price keeps a new listing out of the queue, but a listing already
+ * known is still revisited, so its page records it out of stock instead of leaving its last state in place.
+ */
+export function revisitKnownUnpriced(
+  listing: BrandListing,
+  known: readonly Pick<QueuedProduct, "listingId">[],
+): BrandListing {
+  const ids = new Set(known.map((product) => product.listingId));
+  return {
+    ...listing,
+    products: listing.products.map((product) => {
+      if (product.excluded?.basis !== "no-price" || !ids.has(product.listingId)) {
+        return product;
+      }
+      const { excluded: _excluded, ...revisited } = product;
+      return revisited;
+    }),
+  };
 }

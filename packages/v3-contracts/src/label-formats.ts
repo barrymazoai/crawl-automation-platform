@@ -19,6 +19,8 @@ export const LabelFormatIdSchema = z.enum([
   "in-composition/3",
   "eu-food-supplement/1",
   "es-food-supplement/1",
+  "fr-food-supplement/1",
+  "it-food-supplement/1",
 ]);
 export type LabelFormatId = z.infer<typeof LabelFormatIdSchema>;
 
@@ -29,7 +31,7 @@ export const US_FACTS: LabelFormatId = "us-facts/1";
 export type DailyValueBasis = "us_dv" | "in_rda" | "eu_nrv" | "ca_dv";
 
 export interface LabelFormat {
-  /** Whole-word OCR phrases that select an image for this format (letters and single spaces only). */
+  /** Whole-word OCR phrases that select an image for this format (letters, accented ones too, single spaces, "'"). */
   keywords: readonly string[];
   /** Printed value-column headers, read by their role. */
   columns: {
@@ -330,6 +332,130 @@ const ES_FOOD_SUPPLEMENT_1: LabelFormat = {
   ],
 };
 
+/**
+ * amazon.fr, 2026-11-27 (docs/plans/KAN-301-fr-it-research.md §3): French brands print "INGRÉDIENTS ACTIFS (POUR 1
+ * COMPRIMÉ) | % DJM* | 300 mg | % VNR**" with the footnotes "*Dose Journalière Maximale" and "**Valeurs Nutritionnelles
+ * de Référence" (Alvityl B0D41PSFKJ: % DJM is the share of France's maximum daily dose, never a daily value),
+ * "Informations nutritionnelles | DJR* 3 gélules | AR**" with "*Dose Journalière Recommandée" and "**Apports de
+ * Référence" (Novoma B07DFTD7BW), or "COMPOSITION POUR 1 GOMME / JOUR" over "ACTIF | TENEUR" (Granions B0CL9M1SSF),
+ * then "Ingrédients : …" and "Conseils d'utilisation : Prendre 3 gélules par jour". The copy keeps every word as
+ * printed, in French: translating it into English is a later step.
+ */
+const FR_FOOD_SUPPLEMENT_1: LabelFormat = {
+  keywords: [
+    "Ingrédients",
+    "Composition",
+    "Informations nutritionnelles",
+    "Valeurs nutritionnelles",
+    "VNR",
+    "Teneur",
+    "Dose journalière",
+    "Conseils d'utilisation",
+    "UFC",
+  ],
+  columns: {
+    amount: [
+      /^(?:pour|par)\s+(?:\d+|une?|deux|trois|quatre|la|dose|jour|portion|prise)\b(?!.*\b100\s*(?:g|ml)\b).*$/i,
+      /^(?:djr|dose\s+journali[eè]re(?:\s+recommand[ée]e)?)\b.*$/i,
+      /^(?:teneur|quantit[ée])s?(?:\s+(?:par|pour)\s+(?!100\s*(?:g|ml)\b).+)?$/i,
+      /^\d+\s+(?:g[ée]lule|comprim[ée]|capsule|gomme|sachet|ampoule|stick|dose|mesure)s?\b.*$/i,
+    ],
+    perBasis: [/^(?:(?:teneur|quantit[ée])\s+)?(?:pour|par)\s+100\s*(?:g|ml)\b.*$/i],
+    dailyValue: [
+      // "% VNR**", "AR**", "%AJR" (the older name); never "% DJM", France's maximum daily dose.
+      { header: /^[*#†‡^]*\s*%?\s*(?:vnr|ar|ajr)(?![a-zà-ÿ]).*$/i, basis: "eu_nrv" },
+      { header: /%\s*(?:des?\s+)?(?:vnr|ar|ajr)(?![a-zà-ÿ])/i, basis: "eu_nrv" },
+    ],
+  },
+  headerCells: [
+    /^(?:ingr[ée]dients?(?:\s+actifs?)?|actifs?|composition|nutriments?|substances?|informations?\s+nutritionnelles?|valeurs?\s+nutritionnelles?)\s*(?:\((?:pour|par)\s+[^)]*\))?\s*[:*]*$/i,
+  ],
+  skip: [
+    /^informations?\s+nutritionnelles?\s*:?$/i,
+    /^valeurs?\s+nutritionnelles?\s*:?$/i,
+    /^[*#†‡]+\s*=?\s*(?:dose\s+journali[eè]re|valeurs?\s+nutritionnelles?|apports?\s+de\s+r[ée]f[ée]rence|vnr|ar|ajr|djm|djr|non\s+[ée]tabli)\b.*$/i,
+    /^[*#†‡]*\s*(?:vnr|ar|ajr|djm|djr)\s*[:=]\s*.*$/i,
+    /^compl[ée]ment\s+alimentaire\b.*$/i,
+    // Group headings inside the table, a row of the name alone (as India's "VITAMINS", "MINERALS").
+    /^(?:vitamines?|min[ée]raux|oligo-?[ée]l[ée]ments?|acides?\s+amin[ée]s|extraits?\s+(?:de\s+plantes|v[ée]g[ée]taux)|plantes|probiotiques|ferments?\s+lactiques|autres?)\s*[\^*#:§]*$/i,
+  ],
+  servings: [
+    /^(?:nombre\s+de\s+)?(?:doses|portions|prises)\s+par\s+(?:contenant|bo[iî]te|flacon|pot|sachet|emballage|conditionnement)\s*[:\-–]?\s*(.*)$/i,
+  ],
+  servingFor: [
+    /^composition\s+((?:pour|par)\s+.+?)\s*:?$/i,
+    /^ingr[ée]dients?\s+actifs?\s*\(\s*((?:pour|par)\s+[^)]+?)\s*\)\s*:?$/i,
+    /^((?:une?|1)\s*(?:g[ée]lule|comprim[ée]|capsule|gomme|sachet|ampoule|stick|dose))\s+contient\s*:?$/i,
+    /^(?:conseils?\s+d['’]\s*utilisation|mode\s+d['’]\s*emploi|posologie|dose\s+journali[eè]re\s+recommand[ée]e)\s*:?\s*(.+)$/i,
+  ],
+  continuation: [/^\(.+\)$/],
+  preparedFrom: none,
+  prompt: [
+    'The label may print a French food-supplement table instead ("Ingrédients actifs (pour 1 comprimé) | % VNR*", "Informations nutritionnelles | DJR* 3 gélules | AR**", "Composition pour 1 gomme / jour" over "Actif | Teneur"). Transcribe it the same way, every word exactly as printed in French: never translate. A "% DJM" column (the share of the maximum daily dose) is its own column, copied as printed. Rows such as "dont EPA" are their own rows. Its "Ingrédients :" list is the ingredients text: "otherIngredientsHeading" is "Ingrédients :" as printed and "otherIngredients" its whole body as printed.',
+    'A multilingual label prints the same text once per language, each section marked by a country or language code ("FR", "BE/FR", "DE", "IT", "ES", "UK", "EN"). Copy the English section (UK, EN or GB) when one is printed, otherwise the French (FR) section only; leave every other language out.',
+  ],
+};
+
+/**
+ * amazon.it, 2026-11-27 (docs/plans/KAN-301-fr-it-research.md §3): Italian brands print "CONTENUTI MEDI | per dose
+ * giornaliera (2 flaconcini) | VNR*% per dose giornaliera" with group headings inside the table ("FERMENTI LATTICI",
+ * "MINERALI", "VITAMINE"), probiotics in "1 mld UFC**", the footnotes "* Valori nutritivi di riferimento" and "**
+ * Miliardi di Unità Formanti Colonia" (Lactoflorene B084G9CCZK), or "Informazioni Prodotto: Dose Giornaliera: 1-2
+ * Capsule … UNA (1) CAPSULA CONTIENE: KSM-66 Ashwagandha radice* (Withania somnifera L. Dunal.) estratto (12:1) secco
+ * … titolato 5% (15mg) withanolidi 300 mg" (LongLife B0GMQXHKCX), then "Ingredienti: …" and "Modo d'uso: …". The copy
+ * keeps every word as printed, in Italian: translating it into English is a later step.
+ */
+const IT_FOOD_SUPPLEMENT_1: LabelFormat = {
+  keywords: [
+    "Ingredienti",
+    "Contenuti medi",
+    "Tenori medi",
+    "VNR",
+    "Informazioni nutrizionali",
+    "Dose giornaliera",
+    "Modo d'uso",
+    "Modalità d'uso",
+    "UFC",
+  ],
+  columns: {
+    amount: [
+      /^(?:(?:contenuti|tenori)\s+medi\s+)?(?:per|x)\s+(?:\d+|una?|due|tre|quattro|dose|porzione|assunzione)\b(?!.*\b100\s*(?:g|ml)\b).*$/i,
+      /^(?:quantit[àa]|dose)\s+(?:per|giornaliera)\b(?!.*\b100\s*(?:g|ml)\b).*$/i,
+      /^\d+\s+(?:compress|capsul|bustin|flaconcin|stick|perl|gocc|misurin|caramell)\w*\b.*$/i,
+    ],
+    perBasis: [/^(?:(?:contenuti|tenori)\s+medi\s+)?(?:per|x)\s+100\s*(?:g|ml)\b.*$/i],
+    dailyValue: [
+      { header: /^[*#†‡^]*\s*%?\s*(?:vnr|nrv)\b.*$/i, basis: "eu_nrv" },
+      { header: /%\s*(?:dei\s+)?(?:vnr|nrv)\b/i, basis: "eu_nrv" },
+    ],
+  },
+  headerCells: [
+    /^(?:ingredienti|componenti|composizione|nutrienti|contenuti\s+medi|tenori\s+medi|informazioni\s+nutrizionali|valori\s+nutrizionali)\s*[:*]*$/i,
+  ],
+  skip: [
+    /^informazioni\s+(?:nutrizionali|prodotto)\s*:?$/i,
+    /^[*#†‡]+\s*=?\s*(?:valori?\s+nutritiv[io]|vnr|nrv|miliardi|ufc|non\s+stabilit)\b.*$/i,
+    /^[*#†‡]*\s*(?:vnr|nrv)\s*[:=]\s*.*$/i,
+    /^integratore\s+alimentare\b.*$/i,
+    // Group headings inside the table, a row of the name alone (Lactoflorene: "FERMENTI LATTICI", "MINERALI", "VITAMINE").
+    /^(?:vitamine|minerali|sali\s+minerali|oligoelementi|aminoacidi|estratti\s+(?:vegetali|secchi)|piante|probiotici|fermenti\s+lattici(?:\s+vivi)?|altri)\s*[\^*#:§]*$/i,
+  ],
+  servings: [
+    /^(?:dosi|porzioni)\s+(?:giornaliere\s+)?per\s+(?:confezione|contenitore|flacone|barattolo|scatola)\s*[:\-–]?\s*(.*)$/i,
+  ],
+  servingFor: [
+    /^((?:una|un|1)\s*(?:\(\s*1\s*\)\s*)?(?:capsula|compressa|bustina|perla|stick|flaconcino|dose))\s+contiene\s*:?$/i,
+    /^(?:modo|modalit[àa])\s+d['’]\s*uso\s*:?\s*(.+)$/i,
+    /^(?:uso\s+consigliato|dose\s+giornaliera(?:\s+consigliata)?)\s*:?\s*(.+)$/i,
+  ],
+  continuation: [/^\(.+\)$/],
+  preparedFrom: none,
+  prompt: [
+    'The label may print an Italian food-supplement table instead ("Contenuti medi | per dose giornaliera (2 flaconcini) | VNR*% per dose giornaliera", "Tenori medi per dose giornaliera", "Una (1) capsula contiene:"). Transcribe it the same way, every word exactly as printed in Italian: never translate. Group headings inside the table ("FERMENTI LATTICI", "MINERALI", "VITAMINE") are their own rows without an amount. A plant extract keeps its whole printed description (Latin name, part used, extract ratio, the "titolato" content) on its row. Its "Ingredienti:" list is the ingredients text: "otherIngredientsHeading" is "Ingredienti:" as printed and "otherIngredients" its whole body as printed.',
+    'A multilingual label prints the same text once per language, each section marked by a country or language code ("IT", "FR", "DE", "ES", "UK", "EN"). Copy the English section (UK, EN or GB) when one is printed, otherwise the Italian (IT) section only; leave every other language out.',
+  ],
+};
+
 export const LABEL_FORMATS: Readonly<Record<LabelFormatId, LabelFormat>> = {
   // The US rules live in the transcript parser and the US prompt themselves; this entry adds nothing to them.
   "us-facts/1": {
@@ -415,6 +541,8 @@ export const LABEL_FORMATS: Readonly<Record<LabelFormatId, LabelFormat>> = {
   "in-composition/3": IN_COMPOSITION_3,
   "eu-food-supplement/1": EU_FOOD_SUPPLEMENT_1,
   "es-food-supplement/1": ES_FOOD_SUPPLEMENT_1,
+  "fr-food-supplement/1": FR_FOOD_SUPPLEMENT_1,
+  "it-food-supplement/1": IT_FOOD_SUPPLEMENT_1,
 };
 
 /** The formats a storefront's labels are read in. A storefront not listed is not read at all. */
@@ -431,6 +559,10 @@ export const MARKETPLACE_LABEL_FORMATS: Readonly<Record<string, readonly LabelFo
   // Owner 2026-11-13: Spain reads US bottles, English (UK) sections in the UK's /3 and Spanish labels in its own format
   // (the stickers' ES section is the enlarged one; "加西班牙文").
   "amazon.es": [US_FACTS, "in-nutritional-information/3", "es-food-supplement/1"],
+  // Owner 2026-11-27 (KAN-301): France and Italy read US bottles, English (UK) sections in the UK's /3 and their own
+  // labels in their own format.
+  "amazon.fr": [US_FACTS, "in-nutritional-information/3", "fr-food-supplement/1"],
+  "amazon.it": [US_FACTS, "in-nutritional-information/3", "it-food-supplement/1"],
 };
 
 /**

@@ -20,6 +20,20 @@ describe("label translation turn (KAN-243, Germany plan option A)", () => {
     expect(labelTranslationPrompt("de", ["davon Zink"])).not.toContain("Magnesio");
   });
 
+  it("asks for French and Italian with their own label words (KAN-301, 2026-11-27)", () => {
+    const french = labelTranslationPrompt("fr", ["dont EPA", "DJR* 3 gélules"]);
+    expect(french).toContain("Translate each French text");
+    expect(french).toContain("gélules: capsules");
+    expect(french).not.toContain("Magnesio");
+    const italian = labelTranslationPrompt("it", [
+      "di cui zuccheri",
+      "per dose giornaliera (2 flaconcini)",
+    ]);
+    expect(italian).toContain("Translate each Italian text");
+    expect(italian).toContain("fermenti lattici: lactic ferments");
+    expect(labelTranslationPrompt("es", ["Dosis diaria"])).not.toContain("gélules");
+  });
+
   it("keeps an answer only when it translates every text exactly once", () => {
     const texts = ["davon Zink", "Zutaten:"];
     expect(

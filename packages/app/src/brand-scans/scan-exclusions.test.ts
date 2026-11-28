@@ -94,4 +94,67 @@ describe("products the scan judged outside supplements", () => {
       ],
     });
   });
+
+  it("keeps a new unpriced card out of the queue but revisits a known one (KAN-301, owner 2026-11-27)", async () => {
+    const noPrice = { basis: "no-price" as const, reason: "the search card shows no price" };
+    const pages = [
+      {
+        products: [
+          listed("whey"),
+          listed("gone", { excluded: noPrice }),
+          listed("known", { excluded: noPrice }),
+        ],
+        cards: 3,
+      },
+    ];
+    const finished: ScanResult[] = [];
+    const lists: AddProducts[] = [];
+    const store = {
+      isCancellationRequested: vi.fn(async () => false),
+      claim: vi.fn(async () => [scan]),
+      finish: vi.fn(async (_id: string, result: ScanResult) => void finished.push(result)),
+      knownListings: vi.fn(async () => [
+        {
+          sourceId: scan.source.sourceId,
+          url: `${ORIGIN}/products/known`,
+          listingId: "known",
+          variantId: null,
+        },
+      ]),
+    } as unknown as BrandScanStore;
+    const listings = { requestRevisits: vi.fn(async () => ({ queued: 0 })) };
+    const browser = {
+      sourceUrl: (url: string) => url,
+      scan: vi.fn(async () => ({
+        pages: pages.map((page) => ({ ...page, nextPage: null, statedTotal: null })),
+        complete: true,
+        soldHere: true,
+        archiveKeys: [],
+      })),
+    };
+    const runner = new BrandScanRunner({
+      store,
+      pages: { read: vi.fn() },
+      registry: new ChannelRegistry([]),
+      browsers: { wholefoods: browser },
+      queue: {
+        add: vi.fn(async (list: AddToQueue) => {
+          lists.push(list as AddProducts);
+          return { added: 2, following: 0, recent: 0 };
+        }),
+      },
+      listings,
+      log: createLogger({
+        name: "test",
+        destination: new Writable({ write: (_c, _e, done) => done() }),
+      }),
+    });
+    await runner.tick(new AbortController().signal);
+    expect(lists[0]?.products.map((item) => item.listingId)).toEqual(["whey", "known"]);
+    expect(listings.requestRevisits).not.toHaveBeenCalled();
+    expect(finished[0]?.excluded).toMatchObject({
+      products: 1,
+      items: [{ listingId: "gone", ...noPrice }],
+    });
+  });
 });

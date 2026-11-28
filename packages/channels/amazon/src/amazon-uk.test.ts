@@ -79,6 +79,8 @@ describe("amazon.co.uk storefront", () => {
       "amazon-ca",
       "amazon-de",
       "amazon-es",
+      "amazon-fr",
+      "amazon-it",
     ]);
     expect(amazonAdapters[1]).toBe(amazonInAdapter);
     expect(amazonAdapters[2]).toMatchObject({

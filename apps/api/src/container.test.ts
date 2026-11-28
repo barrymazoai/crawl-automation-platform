@@ -29,6 +29,8 @@ describe("API composition root", () => {
       "amazon-ca",
       "amazon-de",
       "amazon-es",
+      "amazon-fr",
+      "amazon-it",
       "wholefoods",
       "costco",
       "dtc",
@@ -39,6 +41,8 @@ describe("API composition root", () => {
     expect(registry.forCapture("amazon-ca", "http").planning?.channel).toBe("amazon-ca");
     expect(registry.forCapture("amazon-de", "http").planning?.channel).toBe("amazon-de");
     expect(registry.forCapture("amazon-es", "http").planning?.channel).toBe("amazon-es");
+    expect(registry.forCapture("amazon-fr", "http").planning?.channel).toBe("amazon-fr");
+    expect(registry.forCapture("amazon-it", "http").planning?.channel).toBe("amazon-it");
     expect(registry.forCapture("dtc", "browser").planning?.channel).toBe("dtc");
     expect(() => registry.forCapture("dtc", "http")).toThrow();
     expect(

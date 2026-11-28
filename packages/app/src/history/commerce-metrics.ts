@@ -23,6 +23,9 @@ const IN_STOCK = [
   /^available$/i,
   /^in_stock$/i,
   /^(?:https?:\/\/schema.org\/)?(?:LimitedAvailability|OnlineOnly|InStoreOnly)$/i,
+  // KAN-301 (amazon.fr, 2026-11-27): "En stock", "Il ne reste plus que 3 exemplaire(s) en stock."
+  /^En stock\.?$/i,
+  /^Il ne reste plus que [1-9]\d* exemplaire\(s\) en stock\.?$/i,
 ];
 const OUT_OF_STOCK = [
   /^(?:https?:\/\/schema.org\/)?(?:OutOfStock|SoldOut)$/i,
@@ -31,6 +34,9 @@ const OUT_OF_STOCK = [
   /^unavailable$/i,
   /^(?:out_of_stock|sold_out)$/i,
   /^(?:https?:\/\/schema.org\/)?Discontinued$/i,
+  // amazon.fr: "Actuellement indisponible.", "Temporairement en rupture de stock."
+  /^Actuellement indisponible\.?(?:\s.*)?$/i,
+  /^(?:Temporairement )?en rupture de stock\.?$/i,
 ];
 
 function currency(value: unknown): string | null {

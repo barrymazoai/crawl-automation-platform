@@ -38,7 +38,7 @@ export function amazonBrandSearchFromLookup(
   const document = amazonDocument(html);
   if (!document.querySelector("div.s-main-slot")) {
     throw brandScanErrors.create(
-      /Continue shopping|Enter the characters you see below/i.test(textOf(document.body))
+      site.words.challenge.test(textOf(document.body))
         ? "BRAND_SCAN.ACCESS_CHALLENGE"
         : "BRAND_SCAN.NOT_HTML",
     );

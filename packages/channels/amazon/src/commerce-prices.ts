@@ -95,14 +95,14 @@ export function priceStatus(input: {
   if (prices.length === 1 && amount(prices[0], site)) {
     return "observed";
   }
-  if (/unavailable|out of stock/i.test(availability ?? "")) {
+  if (site.words.unavailable.test(availability ?? "")) {
     return "unavailable";
   }
   const offer = commerceElements(root, "#buybox").map(commerceVisibleText).join(" ");
-  if (/See All Buying Options/i.test(offer)) {
+  if (site.words.buyingOptions.test(offer)) {
     return "buying_options";
   }
-  if (/To see product details, add this item to your cart|See price in cart/i.test(offer)) {
+  if (site.words.cartRequired.test(offer)) {
     return "cart_required";
   }
   return prices.length > 1 ? "ambiguous" : "not_observed";

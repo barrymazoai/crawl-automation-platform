@@ -90,9 +90,9 @@ const legacyMigrations = [
 ];
 
 describe("release SQL catalog", () => {
-  it("pins all 001–077 names and hashes in order", async () => {
+  it("pins all 001–079 names and hashes in order", async () => {
     const catalog = await loadSqlCatalog(release);
-    expect(catalog).toHaveLength(77);
+    expect(catalog).toHaveLength(79);
     expect(catalog.map(({ name, sha256 }) => [name, sha256])).toEqual([
       ...legacyMigrations,
       [
@@ -273,8 +273,16 @@ describe("release SQL catalog", () => {
         "077_amazon_es_channel.sql",
         "62abcfdd04a4e7d9b74304cfa09a1a684ca7f6ade641c2b8cede931a35d33f8f",
       ],
+      [
+        "078_usage_retention.sql",
+        "1410761061b448f3bf6183018ed08073e84aa41d66966ee6cb631fe4b5fc9e19",
+      ],
+      [
+        "079_amazon_fr_it_channels.sql",
+        "20504f8f30de5d895ab267d446549b28e260042024c0a971b5905d5d73c774af",
+      ],
     ]);
-    expect(catalog.at(-1)?.name).toBe("077_amazon_es_channel.sql");
+    expect(catalog.at(-1)?.name).toBe("079_amazon_fr_it_channels.sql");
   });
 
   it("preserves bytes and hashes exactly like the old UTF-8 tool", async () => {

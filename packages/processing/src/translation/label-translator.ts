@@ -3,7 +3,7 @@ import { textAnswer } from "../brand-research/text-runner.js";
 import type { BrandTextDeps } from "../brand-research/settings.js";
 import { brandResearchErrors } from "../brand-research/errors.js";
 
-const LANGUAGE_NAMES = { de: "German", es: "Spanish" } as const;
+const LANGUAGE_NAMES = { de: "German", es: "Spanish", fr: "French", it: "Italian" } as const;
 export type LabelLanguage = keyof typeof LANGUAGE_NAMES;
 
 const AnswerSchema = z.strictObject({
@@ -32,6 +32,24 @@ const EXAMPLES: Record<LabelLanguage, readonly string[]> = {
     "  de los cuales: of which; Dosis diaria: Daily dose; comprimidos: tablets; cápsulas: capsules; Ingredientes: Ingredients).",
     "- A text may be in German, French or Italian instead (a multilingual sticker prints every language): translate it",
     "  into English the same way (davon: of which; Zutaten: Ingredients; Füllstoff: Filler; Überzugsmittel: Coating agent).",
+  ],
+  // KAN-301 (amazon.fr, 2026-11-27): words of Novoma's, Alvityl's and Granions' French labels.
+  fr: [
+    "- Use the usual English name of an ingredient (Magnésium: Magnesium; gélule végétale: vegetable capsule; agent",
+    "  d'enrobage: Coating agent; antiagglomérant: Anti-caking agent; édulcorant: Sweetener; épaississant: Thickener;",
+    "  gélifiant: Gelling agent; dont: of which; Dose journalière: Daily dose; comprimés: tablets; gélules: capsules;",
+    "  Ingrédients: Ingredients; UFC: CFU).",
+    "- A text may be in German, Spanish or Italian instead (a multilingual sticker prints every language): translate it",
+    "  into English the same way.",
+  ],
+  // KAN-301 (amazon.it, 2026-11-27): words of Lactoflorene's, Equilibra's and LongLife's Italian labels.
+  it: [
+    "- Use the usual English name of an ingredient (Magnesio: Magnesium; capsula vegetale: vegetable capsule; agente di",
+    "  rivestimento: Coating agent; antiagglomerante: Anti-caking agent; edulcorante: Sweetener; addensante: Thickener;",
+    "  di cui: of which; dose giornaliera: Daily dose; compresse: tablets; capsule: capsules; Ingredienti: Ingredients;",
+    "  fermenti lattici: lactic ferments; radice: root; estratto secco: dry extract; titolato: standardised; UFC: CFU).",
+    "- A text may be in German, Spanish or French instead (a multilingual sticker prints every language): translate it",
+    "  into English the same way.",
   ],
 };
 
@@ -62,7 +80,7 @@ export function labelTranslator(deps: BrandTextDeps) {
   const model = `${deps.text.settings.model}/${deps.text.settings.reasoningEffort}`;
   return {
     async translate(input: { language: string; texts: readonly string[] }, signal: AbortSignal) {
-      const language = z.enum(["de", "es"]).parse(input.language);
+      const language = z.enum(["de", "es", "fr", "it"]).parse(input.language);
       const answer = await textAnswer(
         deps,
         {

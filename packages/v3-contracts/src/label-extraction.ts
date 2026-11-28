@@ -90,6 +90,8 @@ export function isIngredientHeading(raw: string, formats?: readonly LabelFormatI
   if (/^zutaten(?:liste)?\s*:?$/i.test(text)) return true;
   if (readsGermanIngredientHeadings(formats) && isGermanIngredientHeading(text)) return true;
   if (readsSpanishIngredientHeadings(formats) && isSpanishIngredientHeading(text)) return true;
+  if (readsFrenchIngredientHeadings(formats) && isFrenchIngredientHeading(text)) return true;
+  if (readsItalianIngredientHeadings(formats) && isItalianIngredientHeading(text)) return true;
   if (!/\b(?:ingredients?|ingr[e\.]{0,2}dients?|oher\s+ingredients)\b/i.test(text)) return false;
   if (/\b(?:supplement|nutrition|drug)\s+facts\b|amount\s+per\s+serving|daily\s+value|contains\s*:|may\s+contain|allergen/i.test(text)) return false;
   return text.length <= 80;
@@ -139,11 +141,55 @@ export function readsSpanishIngredientHeadings(formats: readonly LabelFormatId[]
   return formats?.includes("es-food-supplement/1") ?? false;
 }
 
+/**
+ * KAN-301 (amazon.fr 2026-11-27, Novoma B07DFTD7BW, Granions B0CL9M1SSF): a French label heads its list "Ingrédients :",
+ * "INGRÉDIENTS", "Autres ingrédients" or "Liste des ingrédients". Not one: the facts table's header ("INGRÉDIENTS
+ * ACTIFS (POUR 1 COMPRIMÉ) | % VNR**"). Only for a candidate read in the French format, which only amazon.fr reads.
+ */
+const FRENCH_INGREDIENT_HEADING =
+  /^(?:(?:liste\s+des|autres)\s+)?ingr[ée]dients(?![a-zàâçéèêëîïôûùüÿœ])/iu;
+const FRENCH_FACTS_TABLE_HEADER = /actifs?|\bpour\b|\bpar\b|\bvnr\b|\bar\b|\bdj[rm]\b|teneur|nutritionnel|\|/iu;
+
+function isFrenchIngredientHeading(text: string): boolean {
+  return (
+    FRENCH_INGREDIENT_HEADING.test(text) && !FRENCH_FACTS_TABLE_HEADER.test(text) && text.length <= 80
+  );
+}
+
+/** Whether a candidate read in these formats may head its list in French. */
+export function readsFrenchIngredientHeadings(formats: readonly LabelFormatId[] | undefined): boolean {
+  return formats?.includes("fr-food-supplement/1") ?? false;
+}
+
+/**
+ * KAN-301 (amazon.it 2026-11-27, Lactoflorene B084G9CCZK, LongLife B0GMQXHKCX): an Italian label heads its list
+ * "Ingredienti:", "INGREDIENTI", "Altri ingredienti" or "Elenco degli ingredienti". Not one: the facts table's header
+ * ("Contenuti medi | per dose giornaliera | VNR*%"). Only for a candidate read in the Italian format (amazon.it).
+ */
+const ITALIAN_INGREDIENT_HEADING =
+  /^(?:(?:elenco\s+(?:degli\s+)?|altri\s+))?ingredienti(?![a-zàèéìíòóù])/iu;
+const ITALIAN_FACTS_TABLE_HEADER = /\bper\s+dose|\bvnr\b|\bnrv\b|tenori|contenuti|nutrizional|\|/iu;
+
+function isItalianIngredientHeading(text: string): boolean {
+  return (
+    ITALIAN_INGREDIENT_HEADING.test(text) && !ITALIAN_FACTS_TABLE_HEADER.test(text) && text.length <= 80
+  );
+}
+
+/** Whether a candidate read in these formats may head its list in Italian. */
+export function readsItalianIngredientHeadings(formats: readonly LabelFormatId[] | undefined): boolean {
+  return formats?.includes("it-food-supplement/1") ?? false;
+}
+
 /** The candidate's formats, named only when they change a rule (see LabelImageCandidateSchema.labelFormats). */
 export function labelFormatsOfCandidate(
   formats: readonly LabelFormatId[] | undefined,
 ): { labelFormats?: LabelFormatId[] } {
-  return formats && (readsGermanIngredientHeadings(formats) || readsSpanishIngredientHeadings(formats))
+  return formats &&
+    (readsGermanIngredientHeadings(formats) ||
+      readsSpanishIngredientHeadings(formats) ||
+      readsFrenchIngredientHeadings(formats) ||
+      readsItalianIngredientHeadings(formats))
     ? { labelFormats: [...formats] }
     : {};
 }

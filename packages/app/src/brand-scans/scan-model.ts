@@ -103,7 +103,7 @@ export interface ScanExclusions {
     listingId: string;
     url: string;
     title: string | null;
-    basis: "store-category" | "model";
+    basis: "store-category" | "model" | "no-price";
     reason: string;
     evidenceKey?: string | undefined;
   }[];

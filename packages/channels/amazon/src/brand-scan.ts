@@ -12,7 +12,7 @@ import {
 } from "./brand-scan-address.js";
 import { AMAZON_MAX_BYTES, amazonDocument, textOf, type AmazonDocument } from "./dom.js";
 import { amazonErrors } from "./errors.js";
-import { amazonCardProduct, amazonOrganicCards } from "./search-cards.js";
+import { amazonCardPriced, amazonCardProduct, amazonOrganicCards } from "./search-cards.js";
 import { AMAZON_US, type AmazonSite } from "./site.js";
 
 export interface AmazonListingPage extends ListingPage {
@@ -77,19 +77,22 @@ function nextPage(document: AmazonDocument, input: PageInput, site: AmazonSite):
 }
 
 /** Range positions reveal page size (24 or 48); the advertised total is never completeness proof. */
-function fullLastPage(info: string): boolean {
-  const range = info.match(/([\d,]+)\s*[-–]\s*([\d,]+)\s+of\b/i);
-  const start = Number(range?.[1]?.replaceAll(",", ""));
-  const end = Number(range?.[2]?.replaceAll(",", ""));
+function fullLastPage(info: string, site: AmazonSite): boolean {
+  const range = info.match(site.words.resultRange);
+  const start = site.words.number(range?.[1] ?? "");
+  const end = site.words.number(range?.[2] ?? "");
   const size = (start - 1) / (AMAZON_SCAN_MAX_PAGES - 1);
   // Without a usable range, a populated seventh page cannot establish exhaustion.
   return !Number.isInteger(size) || size <= 0 || end - start + 1 >= size;
 }
 
-function statedTotal(info: string): number | null {
-  const total = info.match(/of\s+(?:over\s+)?([\d,]+)\s+results\b/i)?.[1];
-  return total ? Number(total.replaceAll(",", "")) : null;
+function statedTotal(info: string, site: AmazonSite): number | null {
+  const total = info.match(site.words.resultTotal)?.[1];
+  return total ? site.words.number(total) : null;
 }
+
+/** KAN-301: a card without a price stays listed (never "missing" in a later full scan) but is not queued. */
+const NO_PRICE = { basis: "no-price", reason: "the search card shows no price" } as const;
 
 function parsePage(input: PageInput, site: AmazonSite): AmazonListingPage {
   amazonScanPageUrl(input.url, input.page, site);
@@ -98,11 +101,16 @@ function parsePage(input: PageInput, site: AmazonSite): AmazonListingPage {
   if (!grid) {
     throw amazonErrors.create("AMAZON.SCAN_UNVERIFIED");
   }
-  const cards = amazonOrganicCards(grid);
-  const products = cards.map((card) => amazonCardProduct(card, site));
+  const cards = amazonOrganicCards(grid, site);
+  const products = cards.map((card) => {
+    const product = amazonCardProduct(card, site);
+    return site.scanPricedOnly && !amazonCardPriced(card)
+      ? { ...product, excluded: { ...NO_PRICE } }
+      : product;
+  });
   if (cards.length) {
     checkBrandFilter(document, input.url, site);
-  } else if (/Continue shopping|Enter the characters you see below/i.test(textOf(document.body))) {
+  } else if (site.words.challenge.test(textOf(document.body))) {
     throw brandScanErrors.create("BRAND_SCAN.ACCESS_CHALLENGE");
   }
   const next = cards.length ? nextPage(document, input, site) : null;
@@ -110,7 +118,7 @@ function parsePage(input: PageInput, site: AmazonSite): AmazonListingPage {
   const listed = [...new Map(products.map((product) => [product.listingId, product])).values()];
   return {
     ...keptPage({ listed, cards: cards.length, next, info, page: input.page }, site),
-    statedTotal: statedTotal(info),
+    statedTotal: statedTotal(info, site),
   };
 }
 
@@ -126,7 +134,7 @@ function keptPage(
   const trimmed = kept.length < at.listed.length;
   const last = at.page === site.scanPages;
   const more =
-    at.next !== null || (site.scanPages === AMAZON_SCAN_MAX_PAGES && fullLastPage(at.info));
+    at.next !== null || (site.scanPages === AMAZON_SCAN_MAX_PAGES && fullLastPage(at.info, site));
   return {
     products: kept,
     cards: at.cards,

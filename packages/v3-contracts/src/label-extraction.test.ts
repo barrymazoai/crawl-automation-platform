@@ -57,6 +57,34 @@ it("reads Spanish ingredient headings only in the Spanish format (KAN-243, amazo
   expect(assessLabelCandidate({ ...candidate, labelFormats: [...eu] }).codes).toContain("LABEL.INGREDIENT_HEADING_INVALID");
   expect(assessLabelCandidate({ ...candidate, labelFormats: [...es] }).codes).not.toContain("LABEL.INGREDIENT_HEADING_INVALID");
 });
+it("reads French and Italian ingredient headings only in their own formats (KAN-301, 2026-11-27)", () => {
+  const fr = ["us-facts/1", "in-nutritional-information/3", "fr-food-supplement/1"] as const;
+  const it = ["us-facts/1", "in-nutritional-information/3", "it-food-supplement/1"] as const;
+  const es = ["us-facts/1", "in-nutritional-information/3", "es-food-supplement/1"] as const;
+  // Novoma B07DFTD7BW "Ingrédients :", Granions B0CL9M1SSF "INGRÉDIENTS".
+  for (const heading of ["Ingrédients :", "INGRÉDIENTS", "Autres ingrédients :", "Liste des ingrédients"]) {
+    expect(isIngredientHeading(heading, fr)).toBe(true);
+    expect(isIngredientHeading(heading)).toBe(false);
+    expect(isIngredientHeading(heading, es)).toBe(false);
+    expect(isIngredientHeading(heading, it)).toBe(false);
+  }
+  // Alvityl B0D41PSFKJ's facts table header is not the list's heading.
+  for (const heading of ["INGRÉDIENTS ACTIFS (POUR 1 COMPRIMÉ)", "Ingrédients | Pour 3 gélules | % VNR*", "Ingrédientsx"]) {
+    expect(isIngredientHeading(heading, fr)).toBe(false);
+  }
+  // Lactoflorene B084G9CCZK and LongLife B0GMQXHKCX print "Ingredienti:".
+  for (const heading of ["Ingredienti:", "INGREDIENTI", "Altri ingredienti:", "Elenco degli ingredienti:"]) {
+    expect(isIngredientHeading(heading, it)).toBe(true);
+    expect(isIngredientHeading(heading)).toBe(false);
+    expect(isIngredientHeading(heading, fr)).toBe(false);
+  }
+  for (const heading of ["Ingredienti | per dose giornaliera | VNR*%", "Contenuti medi", "Ingredientix"]) {
+    expect(isIngredientHeading(heading, it)).toBe(false);
+  }
+  const candidate = LabelImageCandidateSchema.parse({ ...gncLabelFixture(), otherIngredients: { heading: { text: "Ingrédients :", evidence: "Ingrédients :" }, items: [{ text: "Bisglycinate de magnésium", evidence: "Bisglycinate de magnésium" }] } });
+  expect(assessLabelCandidate(candidate).codes).toContain("LABEL.INGREDIENT_HEADING_INVALID");
+  expect(assessLabelCandidate({ ...candidate, labelFormats: [...fr] }).codes).not.toContain("LABEL.INGREDIENT_HEADING_INVALID");
+});
 it("treats a duplicated Ingredients list as partial without rewriting the candidate", () => {
   const original = ingredientListNotAFormulaExamples.pass[1]!.subject;
   const candidate = structuredClone(original);

@@ -17,7 +17,7 @@ import { hasScanTotalProof } from "./scan-completeness.js";
 import { readListing, type BrandListing } from "./scan-listing.js";
 import type { ScanReaders } from "./scan-listing.js";
 import type { ScanChannel, ScanRecord, ScanResult } from "./scan-model.js";
-import { scanExclusions } from "./scan-exclusions.js";
+import { revisitKnownUnpriced, scanExclusions } from "./scan-exclusions.js";
 import { isAmazonScan, type AmazonScanQueue } from "./amazon-scan-queue.js";
 import { appErrors } from "../errors.js";
 import type { GatedBrandListing } from "./scan-permits.js";
@@ -162,8 +162,8 @@ export class BrandScanRunner {
     if (await this.deps.store.isCancellationRequested(scan.scanId)) {
       return cancelledScanResult(result);
     }
-    const admission = await this.queueAll(scan, listing);
-    const excluded = scanExclusions(listing);
+    const queued = revisitKnownUnpriced(listing, known);
+    const [admission, excluded] = [await this.queueAll(scan, queued), scanExclusions(queued)];
     Object.assign(result, {
       newListings: counts.newListings,
       knownListings: counts.knownListings,

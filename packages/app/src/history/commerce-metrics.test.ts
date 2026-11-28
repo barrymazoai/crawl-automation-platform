@@ -13,6 +13,9 @@ describe("commerce stock history", () => {
     "LimitedAvailability",
     "OnlineOnly",
     "InStoreOnly",
+    // KAN-301: amazon.fr's French wording.
+    "En stock",
+    "Il ne reste plus que 3 exemplaire(s) en stock.",
   ])("accepts available state %s", (availability) => {
     expect(commerceMetrics({ availability }).inStock).toBe(true);
   });
@@ -27,6 +30,8 @@ describe("commerce stock history", () => {
     "Out of stock",
     "https://schema.org/OutOfStock",
     "Currently unavailable.",
+    "Actuellement indisponible.",
+    "Temporairement en rupture de stock.",
   ])("accepts unavailable state %s", (availability) => {
     expect(commerceMetrics({ availability }).inStock).toBe(false);
   });

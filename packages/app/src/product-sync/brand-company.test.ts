@@ -18,6 +18,8 @@ const counts = {
   "amazon-ca": 0,
   "amazon-de": 0,
   "amazon-es": 0,
+  "amazon-fr": 0,
+  "amazon-it": 0,
   gnc: 0,
   swanson: 0,
   wholefoods: 0,

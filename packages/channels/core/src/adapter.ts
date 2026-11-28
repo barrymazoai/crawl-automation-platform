@@ -140,6 +140,12 @@ export interface ChannelAdapter<Rendered = unknown> {
   readonly formulaFamily?: string;
   /** Which sites the product pages may come from, and their size and time limits. */
   readonly httpPolicy: HttpPolicy;
+  /**
+   * KAN-301 (owner 2026-11-27): error codes of a downloaded page's read that ask for the page once more, in a new
+   * ScraperAPI session, through the same second request an Amazon "other offer" page gets (amazon.it:
+   * AMAZON.DELIVERY_ABROAD, a page delivered to Germany). The first original stays archived; never a third request.
+   */
+  readonly retryOnceOn?: readonly string[];
   /** Where product images may be downloaded from; defaults to the page origins. */
   readonly fileOrigins?: readonly string[];
   readonly planning?: ChannelPlanning<Rendered>;

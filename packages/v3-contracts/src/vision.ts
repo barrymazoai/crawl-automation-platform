@@ -3,7 +3,9 @@ import { LABEL_FORMATS, LabelFormatIdSchema, US_FACTS, isUsOnlyFormats, labelFor
 import { ArtifactRefSchema, ObservationSchema, ExecutionIdSchema, Sha256Schema, ObjectKeySchema, assertArtifactBelongsTo } from "./artifacts.js";
 
 export const ImageEvidenceSchema = ArtifactRefSchema.refine(f => f.kind === "source-image" || f.kind === "pdf-page");
-const KeywordListSchema = z.array(z.string().regex(/^[A-Za-z]+(?: [A-Za-z]+)*$/).max(100)).min(1).max(50)
+// KAN-301: letters of any language and an elided article, so French and Italian label words keep their accents
+// ("Ingrédients", "Conseils d'utilisation"); every earlier keyword is plain A-Z and stays valid.
+const KeywordListSchema = z.array(z.string().regex(/^\p{L}+(?:(?: |['’])\p{L}+)*$/u).max(100)).min(1).max(50)
   .refine(terms => new Set(terms.map(t => t.toLowerCase())).size === terms.length);
 /**
  * label-keywords/1 is the US policy. label-keywords/2 (KAN-243) also names the label formats the keywords select for,

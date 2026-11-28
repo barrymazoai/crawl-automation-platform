@@ -9,17 +9,18 @@ import { amazonListingDate } from "./listing-date.js";
 import { amazonSalesRank } from "./sales-rank.js";
 import { AMAZON_US, type AmazonSite } from "./site.js";
 
-function rating(root: AmazonElement): string | null {
+function rating(root: AmazonElement, site: AmazonSite): string | null {
   const section = root.querySelector("#averageCustomerReviews");
   const popover = section?.querySelector("#acrPopover") ?? root.querySelector("#acrPopover");
   const raw = popover?.getAttribute("title") ?? textOf(section ?? popover);
-  return raw.match(/([0-5](?:\.\d+)?)\s+out of 5 stars/i)?.[1] ?? null;
+  // amazon.fr prints "4,5 sur 5 étoiles": the rating is kept with a decimal point.
+  return raw.match(site.words.rating)?.[1]?.replace(",", ".") ?? null;
 }
 
-function reviewCount(root: AmazonElement): string | null {
+function reviewCount(root: AmazonElement, site: AmazonSite): string | null {
   const count = root.querySelector("#averageCustomerReviews #acrCustomerReviewText");
   const raw = count?.getAttribute("aria-label") ?? textOf(count);
-  return raw.match(/[\d,]+/)?.[0]?.replaceAll(",", "") ?? null;
+  return raw.match(site.words.reviewCount)?.[0]?.replace(/[^\d]/gu, "") ?? null;
 }
 
 function contextOf(root: AmazonElement): string[] {
@@ -60,15 +61,15 @@ export function amazonCommerce(
     price,
     currency: price ? site.currency : null,
     listPrice: listPrices.length === 1 ? (listPrices[0] ?? null) : null,
-    rating: rating(root),
-    reviewCount: reviewCount(root),
+    rating: rating(root, site),
+    reviewCount: reviewCount(root, site),
     availability,
     context: contextOf(root),
     priceStatus: priceStatus({ prices, availability, root, otherOffer: !!pickup, site }),
     ...(pickup ? { otherOffer: pickup } : {}),
-    salesVolume: salesVolume(root),
+    salesVolume: salesVolume(root, site),
     purchaseConditions: purchaseConditions(root, price, site),
     dateFirstAvailable: amazonListingDate(root.ownerDocument, site),
-    salesRank: amazonSalesRank(root.ownerDocument),
+    salesRank: amazonSalesRank(root.ownerDocument, site),
   };
 }

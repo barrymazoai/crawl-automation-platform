@@ -213,8 +213,9 @@ export class HttpCapture {
           return (
             observed.status === "page" && observed.parsed.commerce?.priceStatus === "other_offer"
           );
-        } catch {
-          return false;
+        } catch (error) {
+          // KAN-301: a read the channel retries once (amazon.it delivered abroad) takes the same second request.
+          return adapter.retryOnceOn?.includes(errorCodeOf(error) ?? "") ?? false;
         }
       },
       readProduct: (original, saved) => this.readProduct(adapter, original, saved).status,

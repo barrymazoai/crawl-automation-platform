@@ -14,21 +14,36 @@ const ADVERTISEMENT = [
   'a[href*="sponsored-ads.amazon.com"]',
 ].join(",");
 
-function isAdvertisement(card: AmazonElement): boolean {
+function isAdvertisement(card: AmazonElement, site: AmazonSite): boolean {
   return (
     card.matches(ADVERTISEMENT) ||
     !!card.querySelector(ADVERTISEMENT) ||
-    /\bSponsored\b/i.test(textOf(card))
+    site.words.sponsored.test(textOf(card))
   );
 }
 
 /** Direct result cards only: nested carousels and recommendations are not the brand's listing. */
-export function amazonOrganicCards(grid: AmazonElement): AmazonElement[] {
+export function amazonOrganicCards(
+  grid: AmazonElement,
+  site: AmazonSite = AMAZON_US,
+): AmazonElement[] {
   return [...grid.children].filter(
     (card) =>
       card.matches('div[data-component-type="s-search-result"][data-asin]') &&
       !!card.getAttribute("data-asin") &&
-      !isAdvertisement(card),
+      !isAdvertisement(card, site),
+  );
+}
+
+/**
+ * KAN-301 (owner 2026-11-27): whether a search card shows a price to pay. A card without one (Amazon's "Currently
+ * unavailable", "No featured offers available") offers nothing to collect; a struck-through list price alone is none.
+ */
+export function amazonCardPriced(card: AmazonElement): boolean {
+  return [...card.querySelectorAll(".a-price")].some(
+    (price) =>
+      !/(?:^|\s)a-text-price(?:\s|$)/.test(price.getAttribute("class") ?? "") &&
+      /\d/.test(textOf(price)),
   );
 }
 

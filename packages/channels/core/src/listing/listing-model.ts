@@ -21,7 +21,8 @@ export interface ListedProduct {
  * 1,027 scanned variants), from the store's own filing or one model call per scan.
  */
 export interface ListingExclusion {
-  basis: "store-category" | "model";
+  /** KAN-301: "no-price", a search card without a price to pay (a product without a price is not collected). */
+  basis: "store-category" | "model" | "no-price";
   reason: string;
   evidenceKey?: string;
 }

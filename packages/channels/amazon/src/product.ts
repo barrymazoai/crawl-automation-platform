@@ -46,9 +46,10 @@ function titleOf(root: AmazonElement): string {
 /**
  * The byline's brand, with Amazon's UI wrapper removed; never inferred from the title or seller.
  */
-function brandOf(root: AmazonElement): string | null {
+function brandOf(root: AmazonElement, site: AmazonSite): string | null {
+  const { storeByline, brandByline } = site.words;
   const text = textOf(root.querySelector("#bylineInfo"));
-  const brand = text.replace(/^Visit the (.+) Store$/i, "$1").replace(/^Brand\s*:\s*/i, "");
+  const brand = text.replace(storeByline, "$1").replace(brandByline, "");
   if (brand) {
     return brand;
   }
@@ -57,7 +58,7 @@ function brandOf(root: AmazonElement): string | null {
       ":scope > #centerCol > #premiumBylineInfo_feature_div #visitStoreDesktopUrl",
     ),
   );
-  return premium.match(/^Visit the (.+) Store$/i)?.[1] ?? null;
+  return premium.match(storeByline)?.[1] ?? null;
 }
 
 function detailsHtml(document: AmazonDocument): string | null {
@@ -94,7 +95,7 @@ function evidenceOf(
     variantId: null,
     url: amazonProductAddress(page.url, site).url,
     title: titleOf(root),
-    brandRaw: brandOf(root),
+    brandRaw: brandOf(root, site),
     variantOptions: family?.dimensions ?? [],
     variants,
     detailsHtml: detailsHtml(document),
