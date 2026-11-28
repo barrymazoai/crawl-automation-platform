@@ -13,7 +13,10 @@ import {
   SupplySmartProductDelivery,
 } from "@crawl-automation/adapters";
 import { BrandEnrichmentService, BrandProductRedelivery } from "@crawl-automation/app";
-import { BrandEnrichmentWorkflowSettingsSchema } from "@crawl-automation/v3-contracts";
+import {
+  BrandEnrichmentWorkflowSettingsSchema,
+  type BrandEnrichmentWorkflowSettings,
+} from "@crawl-automation/v3-contracts";
 import type { Database, ObjectStore, TemporalClient } from "@crawl-automation/platform";
 
 export const ApiBrandEnrichmentSchema = BrandEnrichmentWorkflowSettingsSchema.safeExtend({
@@ -24,6 +27,18 @@ export const ApiBrandEnrichmentSchema = BrandEnrichmentWorkflowSettingsSchema.sa
    */
   testSecretsFile: z.string().refine(isAbsolute, "Must be an absolute path").optional(),
 });
+
+/**
+ * What every brand-enrichment workflow is started with: the API's settings without its secret file paths. Checked here
+ * against the workflow's own strict schema, so a key the workflow does not know fails in the API, not in each started
+ * run (2026-11-28: `testSecretsFile`, added 11-07, was handed on and every run since stopped at its first step).
+ */
+export function brandEnrichmentWorkflowSettings(
+  settings: z.infer<typeof ApiBrandEnrichmentSchema>,
+): BrandEnrichmentWorkflowSettings {
+  const { secretsFile: _secretsFile, testSecretsFile: _testSecretsFile, ...workflow } = settings;
+  return BrandEnrichmentWorkflowSettingsSchema.parse(workflow);
+}
 
 /** Composition root only: reads private credentials lazily; no intake or background polling. */
 export async function brandEnrichmentService(parts: {
@@ -39,7 +54,7 @@ export async function brandEnrichmentService(parts: {
   }
   const secrets = await loadBrandEnrichmentSecrets(settings.secretsFile);
   const rpc = new SupplySmartRpc(secrets.supplySmart);
-  const { secretsFile: _secretsFile, ...workflowSettings } = settings;
+  const workflowSettings = brandEnrichmentWorkflowSettings(settings);
   const runs = new PostgresBrandEnrichmentRuns(parts.database);
   const objects = parts.storageReaders?.objects;
   return new BrandEnrichmentService({

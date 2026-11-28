@@ -19,9 +19,25 @@ export const BrandEnrichmentWorkflowSettingsSchema = z.strictObject({
   }
 });
 export type BrandEnrichmentWorkflowSettings = z.infer<typeof BrandEnrichmentWorkflowSettingsSchema>;
-export const BrandEnrichmentWorkflowInputSchema = z.strictObject({
+/**
+ * 2026-11-28: runs the API started from 2026-11-07 carry its `testSecretsFile` (a file path no workflow reads) in their
+ * saved input, and stopped at their first step on it. Dropping that one key lets them go on; any other unknown key is
+ * still refused.
+ */
+function withoutRetiredKeys(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || !("settings" in raw)) {
+    return raw;
+  }
+  const { settings } = raw as { settings: unknown };
+  if (!settings || typeof settings !== "object" || !("testSecretsFile" in settings)) {
+    return raw;
+  }
+  const { testSecretsFile: _retired, ...kept } = settings as Record<string, unknown>;
+  return { ...raw, settings: kept };
+}
+export const BrandEnrichmentWorkflowInputSchema = z.preprocess(withoutRetiredKeys, z.strictObject({
   runId: z.uuid(), settings: BrandEnrichmentWorkflowSettingsSchema,
-});
+}));
 export type BrandEnrichmentWorkflowInput = z.infer<typeof BrandEnrichmentWorkflowInputSchema>;
 export interface BrandFamilyPlan { children: string[]; products: boolean }
 export interface BrandReviewPlan { ownerRunId?: string }
