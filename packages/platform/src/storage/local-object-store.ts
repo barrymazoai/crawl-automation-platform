@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { link, lstat, mkdir, open, realpath } from "node:fs/promises";
+import { link, lstat, mkdir, open, realpath, unlink } from "node:fs/promises";
 import { dirname, isAbsolute, join, sep } from "node:path";
 import { ObjectKeySchema } from "@crawl-automation/v3-contracts";
 import type { ObjectStore } from "./object-store.js";
@@ -61,21 +61,47 @@ export class LocalObjectStore implements ObjectStore {
   // one named entry when storage moves fully into the platform and the old stores retire (M8).
   // eslint-disable-next-line max-params
   async create(key: string, bytes: Uint8Array, _mediaType: string, signal: AbortSignal) {
+    return this.write({ key, bytes, keepStaging: true }, signal);
+  }
+
+  /**
+   * Owner 2026-11-29: a short-lived file (a publication marker, `publication-claim.ts`), written once like `create`
+   * but without the staging link left beside it, so `discard` frees it whole.
+   */
+  async createTransient(key: string, bytes: Uint8Array, signal: AbortSignal) {
+    return this.write({ key, bytes, keepStaging: false }, signal);
+  }
+
+  /** Removes a short-lived file; one already gone is no error. */
+  async discard(key: string, signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
-    if (bytes.length > this.maxBytes) {
+    try {
+      await unlink(await this.pathFor(key, false));
+    } catch (error) {
+      // A file, or its folder, already gone.
+      ignoreMissing(error);
+    }
+  }
+
+  private async write(
+    input: { key: string; bytes: Uint8Array; keepStaging: boolean },
+    signal: AbortSignal,
+  ) {
+    signal.throwIfAborted();
+    if (input.bytes.length > this.maxBytes) {
       throw storageErrors.create("STORAGE.TOO_LARGE");
     }
-    const path = await this.pathFor(key, true);
+    const path = await this.pathFor(input.key, true);
     const pending = join(dirname(path), `.pending-${randomUUID()}`);
     const file = await open(pending, "wx", 0o600);
     try {
-      await file.writeFile(bytes);
+      await file.writeFile(input.bytes);
       await file.sync();
     } finally {
       await file.close();
     }
     signal.throwIfAborted();
-    // The staging link is kept as evidence too; nothing is cleaned up automatically.
+    // The staging link is kept as evidence too, a short-lived file's excepted; nothing else is cleaned up.
     try {
       await link(pending, path);
       return "created" as const;
@@ -85,6 +111,10 @@ export class LocalObjectStore implements ObjectStore {
         return "exists" as const;
       }
       throw error;
+    } finally {
+      if (!input.keepStaging) {
+        await unlink(pending).catch(ignoreMissing);
+      }
     }
   }
 
@@ -110,6 +140,12 @@ export class LocalObjectStore implements ObjectStore {
       throw storageErrors.create("STORAGE.LOCAL_CONFIG");
     }
     return path;
+  }
+}
+
+function ignoreMissing(error: unknown): void {
+  if ((error as { code?: string }).code !== "ENOENT") {
+    throw error;
   }
 }
 

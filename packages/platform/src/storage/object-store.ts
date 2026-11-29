@@ -8,3 +8,13 @@ export interface ObjectStore {
     signal: AbortSignal,
   ): Promise<"created" | "exists">;
 }
+
+/** A local store that also keeps short-lived files: written once, removed when done (LocalObjectStore). */
+export interface TransientFiles {
+  createTransient(
+    key: string,
+    bytes: Uint8Array,
+    signal: AbortSignal,
+  ): Promise<"created" | "exists">;
+  discard(key: string, signal: AbortSignal): Promise<void>;
+}
