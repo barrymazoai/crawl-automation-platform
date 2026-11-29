@@ -56,9 +56,12 @@ export const DELIVERY_EARLIER_COLLECTION = `
         AND cp.record->>'codec' IN ('collected-product/3','collected-product/4','collected-product/5'))
   ORDER BY a.started_at DESC NULLS LAST, a.run_id DESC LIMIT 1`;
 
+// The LIKE repeats the predicate of the partial index product_history_source_listing (068) so the planner can use it.
+// Without it the lookup scanned ~258k capture rows (15 s), hit the 5 s statement timeout, and DTC delivery reported
+// the product as MATERIAL_MISSING (KAN-259, 2026-11-29); with it the lookup takes under 1 ms.
 export const DELIVERY_HISTORY = `
   SELECT record, body_hash FROM product_history_source
-  WHERE record->>'codec'='v3-capture-history/1'
+  WHERE record->>'codec'='v3-capture-history/1' AND record->>'codec' LIKE 'v3-capture-history/%'
     AND record->'listing'->>'channel'='dtc'
     AND record->'owner'->>'runId'=$1 AND record->'owner'->>'sourceId'=$2
     AND record->'listing'->>'externalId'=$3

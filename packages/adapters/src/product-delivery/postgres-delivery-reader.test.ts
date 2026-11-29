@@ -266,6 +266,7 @@ describe("settled DTC repository selection", () => {
       "variant-1",
     ]);
     for (const clause of [
+      "record->>'codec' LIKE 'v3-capture-history/%'",
       "record->'owner'->>'runId'=$1",
       "record->'owner'->>'sourceId'=$2",
       "record->'listing'->>'externalId'=$3",
