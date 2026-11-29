@@ -12,6 +12,8 @@ export interface WorkerSpec {
   maxConcurrentActivities: number;
   /** How many workflow tasks run at once; the SDK default when unset. */
   maxConcurrentWorkflowTasks?: number;
+  /** How many running workflows stay in memory; the SDK default (sized from the heap) when unset. */
+  maxCachedWorkflows?: number;
   /** The process logger; the Temporal SDK's own lines then go through it too. */
   log?: Logger;
 }
@@ -70,6 +72,7 @@ function workerOptions(connection: NativeConnection, namespace: string, spec: Wo
     ...(spec.maxConcurrentWorkflowTasks
       ? { maxConcurrentWorkflowTaskExecutions: spec.maxConcurrentWorkflowTasks }
       : {}),
+    ...(spec.maxCachedWorkflows ? { maxCachedWorkflows: spec.maxCachedWorkflows } : {}),
     ...(spec.workflowBundlePath ? { workflowBundle: { codePath: spec.workflowBundlePath } } : {}),
   } satisfies WorkerOptions;
 }

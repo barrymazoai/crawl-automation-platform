@@ -73,18 +73,31 @@ const roleWork: Record<WorkerRole, (parts: WorkerParts) => RoleWork> = {
   }),
 };
 
+/**
+ * Owner 2026-11-29: the SDK sizes its workflow cache from the heap (~2,400 on Server 一), so every running workflow
+ * stayed in memory; with ~205 product runs the pipeline's workflow thread ran out of heap at 14:30 and the process
+ * stopped. A bounded cache keeps memory flat; a workflow left out replays from its history on its next task.
+ */
+export const DEFAULT_CACHED_WORKFLOWS = 100;
+
 /** One Temporal worker per role of the process, each on its own task queue with its own limits. */
 export function roleWorkers(roles: readonly ProcessRole[], parts: WorkerParts): WorkerSpec[] {
   return roles.flatMap((entry) =>
-    roleQueues(entry, parts).map((taskQueue) => ({
-      ...roleWork[entry.role](parts),
-      taskQueue,
-      maxConcurrentActivities: entry.maxConcurrentActivities,
-      ...(entry.maxConcurrentWorkflowTasks
-        ? { maxConcurrentWorkflowTasks: entry.maxConcurrentWorkflowTasks }
-        : {}),
-      log: parts.log,
-    })),
+    roleQueues(entry, parts).map((taskQueue) => {
+      const work = roleWork[entry.role](parts);
+      return {
+        ...work,
+        taskQueue,
+        maxConcurrentActivities: entry.maxConcurrentActivities,
+        ...(entry.maxConcurrentWorkflowTasks
+          ? { maxConcurrentWorkflowTasks: entry.maxConcurrentWorkflowTasks }
+          : {}),
+        ...(work.workflowBundlePath
+          ? { maxCachedWorkflows: entry.maxCachedWorkflows ?? DEFAULT_CACHED_WORKFLOWS }
+          : {}),
+        log: parts.log,
+      };
+    }),
   );
 }
 

@@ -23,6 +23,8 @@ export const ProcessRoleSchema = z.strictObject({
   taskQueue: z.string().min(1).max(200),
   maxConcurrentActivities: z.number().int().min(1).max(64).default(4),
   maxConcurrentWorkflowTasks: z.number().int().min(1).max(64).optional(),
+  /** How many running workflows stay in memory (`role-workers.ts` default when unset); others replay on demand. */
+  maxCachedWorkflows: z.number().int().min(2).max(2_000).optional(),
 });
 export type ProcessRole = z.output<typeof ProcessRoleSchema>;
 
