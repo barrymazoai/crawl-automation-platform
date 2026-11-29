@@ -16,6 +16,8 @@ const SupplySmartFileSchema = z.object({
   SUPPLY_SMART_API_KEY: z.string().min(1),
   SUPPLY_SMART_BIZ_RPC_URL: z.url(),
   SUPPLY_SMART_DATABASE_RPC_URL: z.url(),
+  /** KAN-259: per-call limit in ms; unset keeps the 60 s default (a 50-item DTC ingest of Believe took longer). */
+  SUPPLY_SMART_TIMEOUT_MS: z.coerce.number().int().optional(),
 });
 const SecretsFileSchema = SupplySmartFileSchema.extend({ APOLLO_API_KEY: z.string().min(1) });
 
@@ -59,5 +61,6 @@ function supplySmartSettings(secrets: z.infer<typeof SupplySmartFileSchema>) {
     bizRpcUrl: secrets.SUPPLY_SMART_BIZ_RPC_URL,
     databaseRpcUrl: secrets.SUPPLY_SMART_DATABASE_RPC_URL,
     apiKey: secrets.SUPPLY_SMART_API_KEY,
+    ...(secrets.SUPPLY_SMART_TIMEOUT_MS ? { timeoutMs: secrets.SUPPLY_SMART_TIMEOUT_MS } : {}),
   });
 }
