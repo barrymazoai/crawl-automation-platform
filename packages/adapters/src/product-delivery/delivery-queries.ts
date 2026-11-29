@@ -38,6 +38,18 @@ export const DELIVERY_LIVE_REVISIT = `
   WHERE channel='dtc' AND listing_id=$1 AND run_id=$2::uuid`;
 
 /**
+ * KAN-259: why a completed attempt collected nothing for its SKU: the attempt's own reason (e.g. PRODUCT.NOT_SUPPLEMENT,
+ * DTC.MULTI_PRODUCT_BUNDLE), else the cause of the SKU's newest non-live sighting in that run (e.g. DTC.BRAND_MISMATCH).
+ */
+export const DELIVERY_NOT_COLLECTED = `
+  SELECT a.reason AS attempt_reason,
+    (SELECT coalesce(o.evidence->>'causeCode', o.reason) FROM listing_state_observation o
+      WHERE o.channel='dtc' AND o.listing_id=$2 AND o.run_id=$1::uuid
+        AND o.variant_id IS NOT DISTINCT FROM $3::text AND o.state<>'live'
+      ORDER BY o.captured_at DESC LIMIT 1) AS sighting_cause
+  FROM queue_attempt a WHERE a.run_id=$1::uuid`;
+
+/**
  * KAN-259: the newest other settled, completed attempt (an earlier attempt of the same queue item included) of the same
  * source and SKU that collected the product, within the request's scans when it names them (KAN-253). Attempts that
  * ended in Review never qualify: their label was not accepted.

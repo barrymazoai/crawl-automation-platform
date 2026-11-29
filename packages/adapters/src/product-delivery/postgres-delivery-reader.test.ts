@@ -10,6 +10,7 @@ import {
   DELIVERY_EARLIER_COLLECTION,
   DELIVERY_HISTORY,
   DELIVERY_LIVE_REVISIT,
+  DELIVERY_NOT_COLLECTED,
   DELIVERY_QUEUE,
   DELIVERY_SCANS,
   DELIVERY_HOLDS,
@@ -241,6 +242,45 @@ describe("settled DTC repository selection", () => {
       { queueId: "new-item", problem: "PRODUCT_DELIVERY.MATERIAL_MISSING" },
     ]);
     expect(query.mock.calls.map(([sql]) => sql)).not.toContain(DELIVERY_EARLIER_COLLECTION);
+  });
+
+  it.each([
+    [{ attempt_reason: "PRODUCT.NOT_SUPPLEMENT", sighting_cause: null }, "PRODUCT.NOT_SUPPLEMENT"],
+    [{ attempt_reason: null, sighting_cause: "DTC.BRAND_MISMATCH" }, "DTC.BRAND_MISMATCH"],
+  ])("refuses a SKU the crawl did not collect with the crawl's reason %j", async (row, reason) => {
+    const revisit = {
+      state: "completed",
+      run_id: "revisit",
+      settled_at: new Date(),
+      outcome: "completed",
+      item_id: "new-item",
+      batch_id: "new-batch",
+      source_id: "source",
+      listing_id: "product-1",
+      variant_id: "variant-1",
+    };
+    const query = vi.fn(async (sql: string): Promise<unknown[]> => {
+      if (sql === DELIVERY_QUEUE) {
+        return [revisit];
+      }
+      if (sql === DELIVERY_LIVE_REVISIT) {
+        return [{ live: 0, other: 1 }];
+      }
+      return sql === DELIVERY_NOT_COLLECTED ? [row] : [];
+    });
+    const reader = new PostgresDeliveryReader({
+      database: { query } as unknown as Queryable,
+      objects: { read: vi.fn() },
+    });
+    const snapshot = await reader.read(deliveryRequest, new AbortController().signal);
+    expect(snapshot.products).toMatchObject([
+      { queueId: "new-item", problem: `PRODUCT_DELIVERY.NOT_COLLECTED: ${reason}` },
+    ]);
+    expect(query).toHaveBeenCalledWith(DELIVERY_NOT_COLLECTED, [
+      "revisit",
+      "product-1",
+      "variant-1",
+    ]);
   });
 
   it("reads the same-run capture with a null variant for a selected website variant", async () => {

@@ -3,6 +3,7 @@ import {
   DELIVERY_COLLECTIONS,
   DELIVERY_EARLIER_COLLECTION,
   DELIVERY_LIVE_REVISIT,
+  DELIVERY_NOT_COLLECTED,
 } from "./delivery-queries.js";
 
 export interface DeliveryQueueRow {
@@ -20,6 +21,8 @@ export interface DeliveryQueueRow {
 export interface CollectedQueue {
   queue: DeliveryQueueRow;
   rows: { operation_id: string }[];
+  /** The crawl's own reason when it collected nothing (not a supplement, a bundle, unlisted); null when unknown. */
+  notCollected?: string | null;
 }
 
 /**
@@ -34,17 +37,33 @@ export class DeliveryCollections {
 
   async of(queue: DeliveryQueueRow, scanIds: string[] | null): Promise<CollectedQueue> {
     const rows = await this.collections(queue);
-    if (rows.length || !(await this.liveRevisit(queue))) {
+    if (rows.length) {
       return { queue, rows };
     }
-    const [earlier] = await this.database.query<DeliveryQueueRow>(DELIVERY_EARLIER_COLLECTION, [
-      queue.source_id,
-      queue.listing_id,
-      queue.variant_id,
-      queue.run_id,
-      scanIds,
-    ]);
-    return earlier ? { queue: earlier, rows: await this.collections(earlier) } : { queue, rows };
+    if (await this.liveRevisit(queue)) {
+      const [earlier] = await this.database.query<DeliveryQueueRow>(DELIVERY_EARLIER_COLLECTION, [
+        queue.source_id,
+        queue.listing_id,
+        queue.variant_id,
+        queue.run_id,
+        scanIds,
+      ]);
+      if (earlier) {
+        return { queue: earlier, rows: await this.collections(earlier) };
+      }
+    }
+    return { queue, rows, notCollected: await this.notCollected(queue) };
+  }
+
+  private async notCollected(queue: DeliveryQueueRow) {
+    if (!queue.run_id) {
+      return null;
+    }
+    const [row] = await this.database.query<{
+      attempt_reason: string | null;
+      sighting_cause: string | null;
+    }>(DELIVERY_NOT_COLLECTED, [queue.run_id, queue.listing_id, queue.variant_id]);
+    return row?.attempt_reason ?? row?.sighting_cause ?? null;
   }
 
   private collections(queue: DeliveryQueueRow) {

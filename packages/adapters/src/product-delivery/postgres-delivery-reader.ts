@@ -96,12 +96,16 @@ export class PostgresDeliveryReader implements ProductDeliveryReader {
   }
 
   private async products(
-    { queue, rows }: CollectedQueue,
+    { queue, rows, notCollected }: CollectedQueue,
     signal: AbortSignal,
   ): Promise<DeliveryProduct[]> {
     const base = queueProduct(queue);
     if (!rows.length) {
-      return [{ ...base, problem: "PRODUCT_DELIVERY.MATERIAL_MISSING" }];
+      // KAN-259: a SKU the crawl deliberately did not collect is refused with the crawl's reason, not as missing material.
+      const problem = notCollected
+        ? `PRODUCT_DELIVERY.NOT_COLLECTED: ${notCollected}`
+        : "PRODUCT_DELIVERY.MATERIAL_MISSING";
+      return [{ ...base, problem }];
     }
     const products: DeliveryProduct[] = [];
     for (const row of rows) {
