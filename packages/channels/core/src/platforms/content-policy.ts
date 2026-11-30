@@ -4,10 +4,19 @@ export const PRODUCT_CONTENT = {
     'product-info, [id^="MainProduct-"], .product.type-product, [itemscope][itemtype$="/Product"], ' +
     'main .product:has(.product__media-list):has(form[action*="/cart/add"])',
   /**
-   * Only when no root above exists: Kate Farms' Vue theme renders the product as a plain section with its title and
-   * tabbed details (Nutrition Info), 2026-10-22. Never part of `root`, so other pages' sections are not foreign roots.
+   * Only when no root above exists, tried in order. Never part of `root`, so other pages' sections are not foreign
+   * roots.
+   * - Kate Farms' Vue theme renders the product as a plain section with its title and tabbed details (Nutrition
+   *   Info), 2026-10-22.
+   * - Shopify's Horizon theme renders the product as `.product-information` holding its `media-gallery` and cart
+   *   form. Its gallery slides include theme images that are not product media in the store's product JSON, such as
+   *   bodi.com's Supplement Facts slide; without a root, the 60-odd BODi products kept only their pack shots and ended
+   *   as TEXT.LABEL_CORE_MISSING (KAN-259, 2026-11-30).
    */
-  fallbackRoot: 'main .shopify-section:has(h1):has([role="tabpanel"])',
+  fallbackRoots: [
+    'main .shopify-section:has(h1):has([role="tabpanel"])',
+    'main .product-information:has(media-gallery):has(form[action*="/cart/add"])',
+  ],
   main: 'main, #MainContent, #main-content, .site-main, [role="main"]',
   section: 'section, article, details, .shopify-section, [role="region"]',
   heading: 'h1, h2, h3, h4, h5, h6, summary, [role="heading"], button[aria-controls]',
@@ -51,10 +60,17 @@ export function productRootOf(document: Document, productSelector?: string): Ele
   if (productSelector) {
     return document.querySelector(productSelector);
   }
-  return (
-    document.querySelector(PRODUCT_CONTENT.root) ??
-    document.querySelector(PRODUCT_CONTENT.fallbackRoot)
-  );
+  const root = document.querySelector(PRODUCT_CONTENT.root);
+  if (root) {
+    return root;
+  }
+  for (const selector of PRODUCT_CONTENT.fallbackRoots) {
+    const fallback = document.querySelector(selector);
+    if (fallback) {
+      return fallback;
+    }
+  }
+  return null;
 }
 
 export function contentHeading(node: Element): boolean {
