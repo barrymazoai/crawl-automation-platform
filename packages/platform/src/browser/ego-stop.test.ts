@@ -42,6 +42,24 @@ it("an unknown new tab cannot become proof or be closed by inference", async () 
   expect(ledger.prove).not.toHaveBeenCalled();
 });
 
+it("a blank tab the agent opened (Ego refills a space's last tab) does not hold the round open", async () => {
+  mock.requireEgo.mockResolvedValue({
+    healthy: true,
+    targets: ["refilled-tab"],
+    blankTargets: ["refilled-tab"],
+  });
+  const ledger = { record: vi.fn(), prove: vi.fn() };
+  await withPermitExecution({ owner, ledger }, () =>
+    stopEgoRound(settings, { round, targets: [] }),
+  );
+  expect(mock.close).not.toHaveBeenCalled();
+  expect(ledger.prove).toHaveBeenCalledWith(
+    owner,
+    round,
+    expect.objectContaining({ kind: "browser-round-ended" }),
+  );
+});
+
 it("uses exact-target cleanup for recorded pages before proving the round", async () => {
   const target: PermitExecutionIdentity = {
     kind: "browser",

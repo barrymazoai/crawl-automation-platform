@@ -38,8 +38,13 @@ export async function stopEgoRound(settings: EgoSettings, work: EgoStoppedRound)
   }
   const current = await requireEgo(settings, AbortSignal.timeout(10_000));
   const baseline = work.round.metadata?.baseline;
-  // Unknown new tabs (including popups) are not ours to close by inference, even after a result.
-  if (!Array.isArray(baseline) || current.targets.some((target) => !baseline.includes(target))) {
+  // Unknown new tabs (including popups) are not ours to close by inference, even after a result. A blank tab
+  // the agent opened is not left work: Ego refills a space's last tab with one, so it can never match the baseline.
+  const blank = new Set(current.blankTargets);
+  if (
+    !Array.isArray(baseline) ||
+    current.targets.some((target) => !baseline.includes(target) && !blank.has(target))
+  ) {
     throw egoErrors.create("BROWSER.PAGE_CLEANUP_PENDING", {
       details: { round: work.round, targets: current.targets },
     });

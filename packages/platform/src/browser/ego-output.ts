@@ -17,6 +17,7 @@ const MessageSchema = z.discriminatedUnion("kind", [
     kind: z.literal("health"),
     code: z.string().nullable(),
     targets: z.array(z.string()),
+    blankTargets: z.array(z.string()).default([]),
   }),
   z.object({
     kind: z.literal("space"),

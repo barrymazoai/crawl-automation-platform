@@ -5,6 +5,9 @@ import { EgoSettingsSchema, type EgoSettings } from "./ego-settings.js";
 
 import { EGO_OWNERSHIP } from "./ego-ownership.js";
 
+/** Ego refills a space's last tab with one of these after it is closed (Server 二, 2026-12-02). */
+export const BLANK_TAB_URLS = ["about:blank", "chrome://newtab/"];
+
 export function egoHealthScript(taskSpaceId: number): string {
   return `const params = ${JSON.stringify({ taskSpaceId })};
 const emit = value => console.log(${JSON.stringify(EGO_MARKER)} + JSON.stringify(value));
@@ -14,9 +17,12 @@ try {
   const task = await taskSpace(params.taskSpaceId);
   const tabs = await task.tabs();
   await requireAgent();
-  emit({ kind: "health", code: null, targets: tabs.map(tab => tab.targetId) });
+  const blankTargets = tabs
+    .filter(tab => tab.openedBy === "agent" && ${JSON.stringify(BLANK_TAB_URLS)}.includes(tab.url))
+    .map(tab => tab.targetId);
+  emit({ kind: "health", code: null, targets: tabs.map(tab => tab.targetId), blankTargets });
 } catch (error) {
-  emit({ kind: "health", code: error?.code ?? "BROWSER.UNAVAILABLE", targets: [] });
+  emit({ kind: "health", code: error?.code ?? "BROWSER.UNAVAILABLE", targets: [], blankTargets: [] });
 }`;
 }
 
@@ -24,6 +30,8 @@ export interface EgoHealth {
   healthy: boolean;
   code: string | null;
   targets: string[];
+  /** Agent-opened tabs still on a blank page: nothing of a task's is in them. */
+  blankTargets: string[];
 }
 
 /** Read-only, bounded, local CLI probe. Never creates, claims or takes over a space. */
@@ -39,12 +47,14 @@ export async function probeEgo(settings: EgoSettings, signal: AbortSignal): Prom
       healthy: false,
       code: execution.answer.timedOut ? "BROWSER.TIMEOUT" : "BROWSER.UNAVAILABLE",
       targets: [],
+      blankTargets: [],
     };
   }
   return {
     healthy: health.code === null,
     code: normalizeHealthCode(health.code),
     targets: health.targets,
+    blankTargets: health.blankTargets,
   };
 }
 
