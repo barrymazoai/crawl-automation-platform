@@ -7,8 +7,11 @@ import type {
 import type { ListScroll } from "@crawl-automation/platform";
 import { dtcPreparationScript } from "./page-preparation.js";
 
-/** Which reader captures a site's products: the platform reader in one Ego page read, or the Codex capture agent. */
-export type DtcCaptureRoute = "platform" | "agent";
+/**
+ * Which reader captures a site's products: the platform reader in one Ego page read, the Codex capture agent, or
+ * (owner 2026-12-03, KAN-311) the platform reader over HTTP on the pipeline worker, listed from the site's sitemap.
+ */
+export type DtcCaptureRoute = "platform" | "agent" | "http";
 
 export interface DtcSitePolicy {
   siteKey: string;
@@ -109,10 +112,11 @@ export function dtcSitePolicy(site: SiteInput): DtcSitePolicy {
     brands: [],
     origins,
     imageOrigins: [...origins, "https://cdn.shopify.com"],
+    // BigCommerce names a product page by its slug alone (/caffeine/), Wix by /product-page/<slug>.
     productPath:
-      site.platform === "jsonld" || site.platform === "custom"
-        ? CUSTOM_PRODUCT_PATH
-        : STORE_PRODUCT_PATH,
+      site.platform === "shopify" || site.platform === "woocommerce"
+        ? STORE_PRODUCT_PATH
+        : CUSTOM_PRODUCT_PATH,
     ...site,
     capture:
       site.platform === "custom" ? "agent" : (site.capture ?? defaultCaptureRoute(site.platform)),

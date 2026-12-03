@@ -20,6 +20,7 @@ import {
 import { R2ScopeSchema } from "@crawl-automation/platform";
 import {
   AMAZON_CHANNELS,
+  ChannelIdSchema,
   ChannelLabelInputSchema,
   ChannelPlanInputSchema,
   ChannelSavedLabelWorkflowInputSchema,
@@ -89,6 +90,11 @@ export const WorkerConfigSchema = z
          * Amazon → ultra premium; 19 of 20 interstitial pages passed). Other channels are never escalated.
          */
         challengeTiers: CaptureChallengeTiersSchema,
+        /**
+         * Channels whose product pages may be on the sites their own verified policy names, not only the configured
+         * ScraperAPI sites (owner 2026-12-03, KAN-311: DTC `http` sites).
+         */
+        siteOrigins: z.array(ChannelIdSchema).optional(),
         /** How long a saved product page is reused instead of a new paid download (default 7 days). */
         htmlReuseHours: z
           .number()

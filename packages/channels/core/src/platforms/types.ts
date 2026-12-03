@@ -1,6 +1,7 @@
 import type { CommerceEvidence, FactsText } from "../adapter.js";
 
-export type StorePlatform = "shopify" | "woocommerce" | "jsonld";
+/** Owner 2026-12-03 (KAN-311): BigCommerce and Wix stores are read over HTTP from their sitemaps and product pages. */
+export type StorePlatform = "shopify" | "woocommerce" | "jsonld" | "bigcommerce" | "wix";
 export type JsonObject = Record<string, unknown>;
 
 /** A caller supplies the DOM; readers never fetch a page or execute its scripts. */

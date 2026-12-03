@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Queryable } from "@crawl-automation/platform";
 import type { AnalyzedBrand } from "@crawl-automation/v3-contracts";
 import { z } from "zod";
+import { siteAnalysisErrors } from "@crawl-automation/app";
 
 type SettingsInput = {
   sourceId: string;
@@ -84,6 +85,49 @@ export async function replaceAnalyzedSettings(tx: Queryable, input: SettingsInpu
     [input.sourceId, input.analysisId, JSON.stringify(settings)],
   );
   return { oldKind, newKind: settings.kind };
+}
+
+/**
+ * Owner 2026-12-03 (KAN-311): one source's capture route and reader platform, changed in place. The old settings go
+ * to the history (replaced by the same analysis, reason "route change"); unchanged settings are not rewritten.
+ */
+export async function setSourceRoute(
+  tx: Queryable,
+  input: { sourceId: string; platform: string; capture: string },
+  validate: (settings: unknown) => void,
+) {
+  const rows = await tx.query<{ settings: Record<string, unknown>; analysis_id: string }>(
+    "SELECT settings, analysis_id FROM dtc_source_settings WHERE source_id=$1 FOR UPDATE",
+    [input.sourceId],
+  );
+  const row = rows[0];
+  if (!row) {
+    throw siteAnalysisErrors.create("SITE_ANALYSIS.SOURCE_NOT_FOUND", {
+      details: { sourceId: input.sourceId },
+    });
+  }
+  const previous = row.settings;
+  const settings = { ...previous, platform: input.platform, capture: input.capture };
+  validate(settings);
+  if (isDeepStrictEqual(previous, settings)) {
+    return { sourceId: input.sourceId, changed: false, previous, settings };
+  }
+  await tx.query(
+    `INSERT INTO dtc_source_settings_history
+      (source_id,analysis_id,settings,replaced_by_analysis_id,reason)
+     VALUES ($1,$2,$3::jsonb,$2,$4)`,
+    [
+      input.sourceId,
+      row.analysis_id,
+      JSON.stringify(previous),
+      `route change: ${input.platform}/${input.capture}`,
+    ],
+  );
+  await tx.query("UPDATE dtc_source_settings SET settings=$2::jsonb WHERE source_id=$1", [
+    input.sourceId,
+    JSON.stringify(settings),
+  ]);
+  return { sourceId: input.sourceId, changed: true, previous, settings };
 }
 
 /**

@@ -16,6 +16,8 @@
   "dependencies": {
     "@crawl-automation/platform": "workspace:*",
     "@crawl-automation/v3-contracts": "workspace:*",
+    "@huh-david/bmp-js": "0.8.9",
+    "fast-png": "8.0.0",
     "html-to-text": "catalog:",
     "image-size": "2.0.2",
     "ipaddr.js": "catalog:",

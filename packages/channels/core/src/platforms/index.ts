@@ -5,6 +5,8 @@ export * from "./shopify-data.js";
 export * from "./shopify-catalog.js";
 export * from "./woocommerce.js";
 export * from "./jsonld.js";
+export * from "./bigcommerce.js";
+export * from "./wix.js";
 export { object, string, parsePageJson } from "./json.js";
 export * from "./catalog.js";
 export { canonicalUrl, samePage } from "./urls.js";

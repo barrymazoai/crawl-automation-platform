@@ -55,6 +55,26 @@ export const SiteAnalysisApplyResultSchema = z.object({
   notQueued: z.array(z.object({ name: z.string(), reason: z.string() })).optional(),
 });
 export type SiteAnalysisApplyResult = z.infer<typeof SiteAnalysisApplyResultSchema>;
+
+/**
+ * Owner 2026-12-03 (KAN-311): move one DTC source to another capture route and reader platform without a new
+ * analysis (e.g. a BigCommerce store from the Codex agent to HTTP sitemap capture). The previous settings are kept in
+ * the settings history; the resulting settings are validated by the DTC channel's own schema before they are saved.
+ */
+export const SetDtcSiteRouteSchema = z.strictObject({
+  requestId: z.uuid(),
+  sourceId: z.uuid(),
+  platform: z.enum(["shopify", "woocommerce", "jsonld", "bigcommerce", "wix", "custom"]),
+  capture: z.enum(["platform", "agent", "http"]),
+});
+export const DtcSiteRouteResultSchema = z.object({
+  sourceId: z.uuid(),
+  changed: z.boolean(),
+  previous: z.record(z.string(), z.unknown()),
+  settings: z.record(z.string(), z.unknown()),
+});
+export type DtcSiteRouteResult = z.infer<typeof DtcSiteRouteResultSchema>;
+
 export interface SiteAnalysisStore {
   create(
     input: z.infer<typeof AnalyzeSiteSchema>,
@@ -66,6 +86,10 @@ export interface SiteAnalysisStore {
   finish(analysisId: string, result: SiteAnalysisResult): Promise<void>;
   apply(input: z.infer<typeof ApplySiteAnalysisSchema>): Promise<SiteAnalysisApplyResult>;
   tasks?(analysisId: string): Promise<SiteAnalysisTaskProgress[]>;
+  setRoute?(
+    input: z.infer<typeof SetDtcSiteRouteSchema>,
+    validate: (settings: unknown) => void,
+  ): Promise<DtcSiteRouteResult>;
 }
 export interface SiteAnalysisGateway {
   start(analysis: SiteAnalysis): Promise<void>;
@@ -79,8 +103,19 @@ export class SiteAnalysisService {
       gateway: SiteAnalysisGateway;
       limits: SiteAnalysisLimits;
       canEnqueue?: boolean;
+      /** The DTC channel's settings schema; a route change it refuses is never saved. */
+      validateSettings?: (settings: unknown) => void;
     },
   ) {}
+
+  async setRoute(raw: unknown): Promise<DtcSiteRouteResult> {
+    const input = SetDtcSiteRouteSchema.parse(raw);
+    const { store, validateSettings } = this.deps;
+    if (!store.setRoute || !validateSettings) {
+      throw siteAnalysisErrors.create("SITE_ANALYSIS.NOT_CONFIGURED");
+    }
+    return store.setRoute(input, validateSettings);
+  }
 
   async analyze(raw: unknown) {
     const input = AnalyzeSiteSchema.parse(raw);

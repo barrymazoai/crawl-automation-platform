@@ -47,6 +47,11 @@ export interface ScraperApiCaptureSettings {
   /** A channel's own options, e.g. premium proxies for a site that blocks plain requests. */
   channels: Partial<Record<ChannelId, ChannelOptions>>;
   /**
+   * Channels whose requests may reach the sites their own verified policy names instead of only the configured
+   * ScraperAPI sites (owner 2026-12-03, KAN-311: DTC, hundreds of stored brand sites). Absent: none.
+   */
+  siteOrigins?: readonly ChannelId[];
+  /**
    * The stronger tier a channel asks for once when the site answered with its verification page (owner 2026-10-24:
    * Amazon's "Continue shopping" interstitial; ultra premium passed 19 of 20 such pages). Absent: never escalated.
    */
@@ -127,8 +132,11 @@ export class ScraperApiPages implements PageFetcher {
     const signal = AbortSignal.any([abort, AbortSignal.timeout(policy.timeoutMs)]);
     const tooLarge = () =>
       channelErrors.create("CAPTURE.PAGE_LIMIT", { details: { maxBytes: policy.maxBytes } });
+    const origins = this.settings.siteOrigins?.includes(request.channel)
+      ? { origins: policy.origins }
+      : {};
     const page = await this.client.get(
-      { target, options, maxBytes: policy.maxBytes, tooLarge },
+      { target, options, maxBytes: policy.maxBytes, tooLarge, ...origins },
       signal,
     );
     checkPage(page);

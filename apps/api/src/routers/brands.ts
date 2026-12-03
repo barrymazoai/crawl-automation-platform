@@ -2,6 +2,7 @@ import {
   CreateBrandSchema,
   AnalyzeSiteSchema,
   ApplySiteAnalysisSchema,
+  SetDtcSiteRouteSchema,
   DtcScanQueueChangeSchema,
   siteAnalysisErrors,
   CancelScansSchema,
@@ -54,6 +55,10 @@ export const brandsRouter = router({
   applySiteAnalysis: procedure
     .input(ApplySiteAnalysisSchema)
     .mutation(({ ctx, input }) => analyses(ctx).apply(input)),
+  /** KAN-311: move one DTC source to another capture route (agent, platform in Ego, or HTTP sitemap). */
+  setDtcSiteRoute: procedure
+    .input(SetDtcSiteRouteSchema)
+    .mutation(({ ctx, input }) => analyses(ctx).setRoute(input)),
   siteAnalysisTasks: procedure
     .input(z.strictObject({ analysisId: z.uuid() }))
     .query(({ ctx, input }) => analyses(ctx).tasks(input.analysisId)),

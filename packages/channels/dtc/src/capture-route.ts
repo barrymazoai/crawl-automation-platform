@@ -57,7 +57,9 @@ export class DtcPlatformCapture {
 
   async capture(request: CaptureRequest, signal: AbortSignal): Promise<BrowserCaptureResult> {
     const site = siteForUrl(request.url, this.deps.sites);
-    if (site.capture !== "platform") {
+    // An `http` site's product reaching the browser worker (a task started before its route changed) is read by the
+    // same platform reader in Ego.
+    if (site.capture === "agent") {
       return this.decided(
         { request, decision: { route: "agent", site: site.siteKey, reason: "site_policy" } },
         signal,

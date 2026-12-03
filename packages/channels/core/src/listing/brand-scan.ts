@@ -1,4 +1,5 @@
 import type { ListingScanContext, ListingScanOutcome } from "./listing-scan-policy.js";
+import type { ListingAnswer } from "./listing-fetch-model.js";
 import { defineErrors } from "@crawl-automation/platform";
 
 const source = (message: string) => ({ category: "SOURCE" as const, message });
@@ -10,6 +11,8 @@ export const brandScanErrors = defineErrors({
   "BRAND_SCAN.ACCESS_CHALLENGE": source("The site answered with a human-verification page."),
   "BRAND_SCAN.NOT_JSON": source("The listing answer is not the expected JSON."),
   "BRAND_SCAN.NOT_HTML": source("The listing answer is not HTML."),
+  "BRAND_SCAN.NOT_XML": source("The listing answer is not an XML sitemap."),
+  "BRAND_SCAN.SITEMAP_NO_PRODUCTS": source("The site's sitemaps list no product pages."),
   "BRAND_SCAN.TILE_IDENTITY": source("A product tile has no readable product ID or link."),
   "BRAND_SCAN.PAGINATION": source("The listing's next page does not follow this one."),
   "BRAND_SCAN.COUNT_MISSING": source("The listing shows products but no brand total."),
@@ -47,7 +50,7 @@ export interface BrandScanReader {
   /** Receives the resolved base URL when `resolve` is present. */
   pageUrl(sourceUrl: string, page: number): string;
   /** What a listing page answers with. */
-  answer: "html" | "json";
+  answer: ListingAnswer;
   maxPages: number;
   /** Listing pages can be much larger than product pages (a GNC brand page is ~3 MB). */
   maxBytes: number;

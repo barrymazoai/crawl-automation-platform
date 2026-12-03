@@ -2,8 +2,10 @@ import {
   canonicalUrl,
   channelErrors,
   platformPageErrors,
+  readBigCommerceProduct,
   readJsonLdProduct,
   readShopifyProduct,
+  readWixProduct,
   readWooCommerceProduct,
   pageBreadcrumbs,
   type FetchedPage,
@@ -37,6 +39,8 @@ export function readDtcProduct(
     shopify: readShopifyProduct,
     woocommerce: readWooCommerceProduct,
     jsonld: readJsonLdProduct,
+    bigcommerce: readBigCommerceProduct,
+    wix: readWixProduct,
   };
   const context = {
     url: page.url,

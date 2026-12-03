@@ -6,9 +6,13 @@ const siteFields = {
     .string()
     .max(253)
     .regex(/^[a-z0-9]+(?:[.-][a-z0-9]+)*\.[a-z]{2,}$/),
-  platform: z.enum(["shopify", "woocommerce", "jsonld", "custom"]),
-  /** Overrides the platform's default capture route (owner 2026-10-20); absent keeps the default. */
-  capture: z.enum(["platform", "agent"]).optional(),
+  platform: z.enum(["shopify", "woocommerce", "jsonld", "bigcommerce", "wix", "custom"]),
+  /**
+   * Overrides the platform's default capture route (owner 2026-10-20); absent keeps the default. `http` (owner
+   * 2026-12-03, KAN-311): the site's sitemap or catalog API lists the products and the product pages are captured
+   * over HTTP on the pipeline worker, without a browser or a model.
+   */
+  capture: z.enum(["platform", "agent", "http"]).optional(),
 };
 const catalogAddress = z.url().max(4096);
 const brandCatalog = z.strictObject({
@@ -41,10 +45,26 @@ const multiBrand = z.strictObject({
   brands: z.array(brandCatalog).min(1),
 });
 
+function captureRouteIssue(site: {
+  platform: string;
+  capture?: string | undefined;
+  kind?: string | undefined;
+}): string | null {
+  if (site.platform === "custom" && (site.capture === "platform" || site.capture === "http")) {
+    return "Custom stores require agent capture";
+  }
+  // A sitemap does not say which brand a product belongs to: HTTP listing is for brand-owned stores only.
+  if (site.capture === "http" && site.kind === "multi-brand") {
+    return "HTTP capture is for single-brand sites";
+  }
+  return null;
+}
+
 /** Shared validation for private settings and browser-verified, persisted source settings. */
 export const DtcSiteSettingsSchema = z.union([singleBrand, multiBrand]).superRefine((site, ctx) => {
-  if (site.platform === "custom" && site.capture === "platform") {
-    ctx.addIssue({ code: "custom", message: "Custom stores require agent capture" });
+  const routeIssue = captureRouteIssue(site);
+  if (routeIssue) {
+    ctx.addIssue({ code: "custom", message: routeIssue });
   }
   const catalogs = site.kind === "multi-brand" ? site.brands : [site];
   if (catalogs.some((entry) => !ownCatalog(site.siteKey, entry.catalogUrl))) {

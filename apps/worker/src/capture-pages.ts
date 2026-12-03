@@ -4,7 +4,7 @@ import type { WorkerConfig } from "./config.js";
 
 /** Product pages through ScraperAPI on the capture route, with each channel's options and challenge tier. */
 export function capturePages(capture: NonNullable<WorkerConfig["capture"]>): ScraperApiPages {
-  const { route, scraperApi, channels, challengeTiers } = capture;
+  const { route, scraperApi, channels, challengeTiers, siteOrigins } = capture;
   return new ScraperApiPages(new ScraperApiClient(scraperApi), {
     routeId: route.routeId,
     egressId: route.egressId,
@@ -16,5 +16,6 @@ export function capturePages(capture: NonNullable<WorkerConfig["capture"]>): Scr
     },
     channels,
     challengeTiers,
+    ...(siteOrigins ? { siteOrigins } : {}),
   });
 }

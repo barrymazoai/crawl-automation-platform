@@ -24,6 +24,11 @@ type Answer = Dispatcher.ResponseData;
 export interface ScraperApiRequest {
   /** The page address; it must be on one of the allowed sites. */
   target: string;
+  /**
+   * The sites this request may reach, verified by the caller's own site policy (owner 2026-12-03, KAN-311: a DTC
+   * site's stored policy). Replaces the configured list for this request only; absent keeps the configured list.
+   */
+  origins?: readonly string[];
   options: Partial<ScraperApiOptions>;
   maxBytes: number;
   /** The caller's own error for a page larger than `maxBytes`. */
@@ -73,13 +78,14 @@ export class ScraperApiClient {
 
   private async fetch(page: ScraperApiRequest, outer: AbortSignal, maxHops: number) {
     const options = parseSettings(ScraperApiOptionsSchema, page.options);
-    let target = allowedTarget(page.target, this.#access.allowedOrigins);
+    const origins = page.origins ?? this.#access.allowedOrigins;
+    let target = allowedTarget(page.target, origins);
     outer.throwIfAborted();
     const signal = AbortSignal.any([outer, AbortSignal.timeout(TIMEOUT_MS)]);
     try {
       let answer = await this.send(target, options, signal);
       for (let hop = 0; hop < maxHops && isRedirect(answer.statusCode); hop++) {
-        const next = allowedHop(header(answer, "location"), target, this.#access.allowedOrigins);
+        const next = allowedHop(header(answer, "location"), target, origins);
         if (!next) {
           break;
         }
@@ -88,7 +94,12 @@ export class ScraperApiClient {
         const { headers: _headers, ...hopOptions } = options;
         answer = await this.send(target, hopOptions, signal);
       }
-      return await this.accept(answer, { target, page, privateHeaders: !!options.headers });
+      return await this.accept(answer, {
+        target,
+        page,
+        origins,
+        privateHeaders: !!options.headers,
+      });
     } catch (error) {
       // No cause: the request URL carries the API key. Keep only the error's name and code.
       throw isAppError(error)
@@ -108,7 +119,12 @@ export class ScraperApiClient {
   /** Refuses provider failures and unverified redirects; otherwise reads the page within its size limit. */
   private async accept(
     answer: Answer,
-    fetched: { target: URL; page: ScraperApiRequest; privateHeaders: boolean },
+    fetched: {
+      target: URL;
+      page: ScraperApiRequest;
+      origins: readonly string[];
+      privateHeaders: boolean;
+    },
   ) {
     const { target, page } = fetched;
     const refusal = refusalOf(answer, target, fetched.privateHeaders);
@@ -116,7 +132,7 @@ export class ScraperApiClient {
       await answer.body.dump();
       throw refusal;
     }
-    const landed = providerLanding(answer, { ...fetched, origins: this.#access.allowedOrigins });
+    const landed = providerLanding(answer, fetched);
     if (!isUrl(landed)) {
       await answer.body.dump();
       throw landed;

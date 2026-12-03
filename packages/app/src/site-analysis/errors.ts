@@ -5,6 +5,10 @@ export const siteAnalysisErrors = defineErrors({
     category: "RUNTIME",
     message: "Site analysis requires the DTC browser queue and permit.",
   },
+  "SITE_ANALYSIS.SOURCE_NOT_FOUND": {
+    category: "VALIDATION",
+    message: "The DTC source has no stored site settings.",
+  },
   "SITE_ANALYSIS.NOT_APPLICABLE": {
     category: "VALIDATION",
     message: "Only an uncapped completed or needs-review analysis can apply verified brands.",

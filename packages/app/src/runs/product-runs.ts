@@ -1,4 +1,4 @@
-import type { ChannelRegistry } from "@crawl-automation/channels-core";
+import type { CaptureMode, ChannelRegistry } from "@crawl-automation/channels-core";
 import type { ResourceGate } from "@crawl-automation/v3-contracts";
 import type { ProductPipelineInput } from "@crawl-automation/workflows";
 import type { Channel } from "../delivery/delivery-coordinator.js";
@@ -38,10 +38,22 @@ export interface PipelineStarter {
   start(workflowId: string, input: ProductPipelineInput): Promise<{ startedRunId: string }>;
 }
 
-/** Where product workflows run, and the permits each channel's capture takes. */
+/**
+ * Where product workflows run, and the permits each channel's capture takes. `captureResources` (owner 2026-12-03,
+ * KAN-311) replaces them for one capture mode: a DTC product of an `http` site takes the ScraperAPI lane on the
+ * pipeline worker, never an Ego space.
+ */
 export interface PipelineTargets {
   queues: ProductPipelineInput["queues"];
-  channels: Partial<Record<Channel, { resources: ResourceGate }>>;
+  channels: Partial<
+    Record<
+      Channel,
+      {
+        resources: ResourceGate;
+        captureResources?: Partial<Record<CaptureMode, ResourceGate>> | undefined;
+      }
+    >
+  >;
 }
 
 export interface ProductRunDeps {
@@ -71,16 +83,30 @@ export class ProductRuns {
     // Refuses a page of another site before anything is stored.
     const sourceUrl = await this.sourceUrl(run.sourceId, source);
     this.deps.registry.forBrandSource(source.channel, sourceUrl).productAddress(run.url);
+    const resources = this.captureResources(source.channel, sourceUrl);
     const accepted = await this.deps.store.accept({ ...run, ...source });
     if (accepted.startedRunId === null) {
       const input = {
-        ...this.pipelineInput(accepted, target.resources, sourceUrl),
+        ...this.pipelineInput(accepted, resources, sourceUrl),
         ...(run.forceFormula ? { forceFormula: true as const } : {}),
       };
       const { startedRunId } = await this.deps.starter.start(accepted.workflowId, input);
       await this.deps.store.markStarted(accepted.runId, startedRunId);
     }
     return accepted.runId;
+  }
+
+  /** The permits of this source's capture mode: its own, or the channel's when it has none of its own. */
+  private captureResources(channel: Channel, sourceUrl: string | undefined): ResourceGate {
+    const target = this.deps.targets.channels[channel];
+    const capture = this.deps.registry.forBrandSource(channel, sourceUrl).captureModes[0];
+    const own = capture ? target?.captureResources?.[capture] : undefined;
+    // DTC's channel permits are an Ego space: an HTTP capture without its own permits is refused, not run on them.
+    const resources = own ?? (capture === "http" && channel === "dtc" ? null : target?.resources);
+    if (!resources) {
+      throw appErrors.create("RUN.CHANNEL_UNSUPPORTED", { details: { channel, capture } });
+    }
+    return resources;
   }
 
   private async sourceUrl(sourceId: string, product: ProductSource): Promise<string | undefined> {

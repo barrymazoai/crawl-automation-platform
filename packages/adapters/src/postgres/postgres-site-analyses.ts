@@ -5,7 +5,9 @@ import {
 } from "@crawl-automation/v3-contracts";
 import type { Database, Logger } from "@crawl-automation/platform";
 import {
+  DtcSiteRouteResultSchema,
   SiteAnalysisApplyResultSchema,
+  type SetDtcSiteRouteSchema,
   type SiteAnalysisApplyResult,
   type AnalyzeSiteSchema,
   type ApplySiteAnalysisSchema,
@@ -16,6 +18,7 @@ import { oncePerRequest } from "./request-receipt.js";
 import { applySiteAnalysis } from "./site-analysis-apply.js";
 import { enqueueAnalyzedBrands } from "./site-analysis-enqueue.js";
 import { analyzedTasks } from "./site-analysis-tasks.js";
+import { setSourceRoute } from "./site-analysis-settings.js";
 
 const columns = `id AS "analysisId", url, limits, state, brands, archive_keys AS "archiveKeys", reasons`;
 export class PostgresSiteAnalyses implements SiteAnalysisStore {
@@ -125,6 +128,31 @@ export class PostgresSiteAnalyses implements SiteAnalysisStore {
   }
   tasks(analysisId: string) {
     return analyzedTasks(this.database, analysisId);
+  }
+  async setRoute(
+    input: z.infer<typeof SetDtcSiteRouteSchema>,
+    validate: (settings: unknown) => void,
+  ) {
+    const { requestId, ...route } = input;
+    const result = await this.database.transaction((tx) =>
+      oncePerRequest(
+        tx,
+        {
+          requestId,
+          operation: "brands.setDtcSiteRoute",
+          input: route,
+          parse: DtcSiteRouteResultSchema.parse,
+        },
+        () => setSourceRoute(tx, route, validate),
+      ),
+    );
+    if (result.changed) {
+      this.log?.info(
+        { sourceId: result.sourceId, previous: result.previous, settings: result.settings },
+        "DTC source route changed",
+      );
+    }
+    return result;
   }
   async settings(): Promise<unknown[]> {
     const rows = await this.database.query<

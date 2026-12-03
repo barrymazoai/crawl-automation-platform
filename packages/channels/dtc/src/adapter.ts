@@ -22,6 +22,7 @@ import {
 } from "./brand-source.js";
 import { dtcBrandSighting } from "./brand-sighting.js";
 import { dtcProjection, readDtcProjection } from "./projection.js";
+import { dtcSitemapScan } from "./catalog-sitemap.js";
 
 export interface DtcAdapter extends ChannelAdapter<DtcRendered> {
   readonly brandSources: readonly DtcBrandSource[];
@@ -159,7 +160,7 @@ export const DTC_BUNDLE_CATEGORIES: readonly string[] = [
   "Dherbs 180 Challenge",
 ];
 
-/** One registry entry for all configured DTC sites. BrowserPages/Ego is the only capture path. */
+/** One registry entry for all configured DTC sites: Ego for browser sites, ScraperAPI for `http` sites. */
 export function createDtcAdapter(
   sites: readonly DtcSitePolicy[] = DTC_SITES,
   sourceUrl?: string,
@@ -169,19 +170,21 @@ export function createDtcAdapter(
   // Single-brand parsing keeps its original evidence/projection, even with a task-bound address policy.
   const productSource = scopedSites[0]?.kind === "multi-brand" ? source : null;
   const scope = { sites: scopedSites, source: productSource };
+  const route = captureRoute(source ? scopedSites[0] : undefined);
   return {
     id: "dtc",
     brandSources: source ? [source] : dtcBrandSources(sites),
     forBrandSource: (url) => createDtcAdapter(sites, url),
     assertBrandSource: (entry) => assertDtcBrandSource(entry, scopedSites),
-    captureModes: ["browser"],
+    captureModes: [route.mode],
     scanCapture: (url) => {
       dtcBrandSourceUrl(url, scopedSites);
       if (source && url !== source.catalogUrl) {
         throw channelErrors.create("CHANNEL.URL_REJECTED", { details: { url } });
       }
-      return "browser";
+      return route.mode;
     },
+    ...route.scan,
     httpPolicy: {
       origins: [...new Set(scopedSites.flatMap((site) => site.origins))],
       ...DTC_PAGE_LIMITS,
@@ -198,6 +201,16 @@ export function createDtcAdapter(
     nonSupplementCategories: DTC_OUTSIDE_SUPPLEMENT_CATEGORIES,
     planning: dtcPlanning(scope),
   };
+}
+
+/**
+ * Owner 2026-12-03 (KAN-311): a source on an `http` site is listed from its sitemap and captured over HTTP on the
+ * pipeline worker; every other source stays on the browser worker exactly as before.
+ */
+function captureRoute(site: DtcSitePolicy | undefined) {
+  return site?.capture === "http"
+    ? { mode: "http" as const, scan: { brandScan: dtcSitemapScan(site) } }
+    : { mode: "browser" as const, scan: {} };
 }
 
 function dtcPlanning(

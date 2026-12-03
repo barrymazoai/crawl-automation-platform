@@ -10,16 +10,27 @@ import type { ScraperApiCaptureSettings } from "../capture/page-fetch.js";
 import { channelOptions } from "../capture/channel-options.js";
 import { brandScanErrors } from "./brand-scan.js";
 
-export type { ListingPageRequest, ListingPageRead } from "./listing-fetch-model.js";
-import type { ListingPageRequest, ListingPageRead } from "./listing-fetch-model.js";
+export type { ListingAnswer, ListingPageRequest, ListingPageRead } from "./listing-fetch-model.js";
+import type { ListingAnswer, ListingPageRequest, ListingPageRead } from "./listing-fetch-model.js";
 
-const MEDIA = { html: "text/html", json: "application/json" } as const;
+const MEDIA = { html: "text/html", json: "application/json", xml: "application/xml" } as const;
+/** The content types each answer accepts; sitemaps are served as either XML type. */
+const ACCEPTED: Record<ListingAnswer, readonly string[]> = {
+  html: ["text/html"],
+  json: ["application/json"],
+  xml: ["application/xml", "text/xml"],
+};
+const NOT_EXPECTED = {
+  html: "BRAND_SCAN.NOT_HTML",
+  json: "BRAND_SCAN.NOT_JSON",
+  xml: "BRAND_SCAN.NOT_XML",
+} as const;
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 /** Refuses anything but a 200 answer of the expected type, uncompressed and non-empty. */
 function checkAnswer(
   answer: { status: number; contentType: string | null; contentEncoding: string | null },
-  expected: "html" | "json",
+  expected: ListingAnswer,
 ): void {
   if (answer.status === 404 || answer.status === 410) {
     throw brandScanErrors.create("BRAND_SCAN.NOT_FOUND", { details: { status: answer.status } });
@@ -27,10 +38,9 @@ function checkAnswer(
   if (answer.status !== 200) {
     throw brandScanErrors.create("BRAND_SCAN.HTTP_STATUS", { details: { status: answer.status } });
   }
-  if (!(answer.contentType ?? "").toLowerCase().startsWith(MEDIA[expected])) {
-    throw brandScanErrors.create(
-      expected === "json" ? "BRAND_SCAN.NOT_JSON" : "BRAND_SCAN.NOT_HTML",
-    );
+  const contentType = (answer.contentType ?? "").toLowerCase();
+  if (!ACCEPTED[expected].some((type) => contentType.startsWith(type))) {
+    throw brandScanErrors.create(NOT_EXPECTED[expected]);
   }
   const encoding = answer.contentEncoding?.trim().toLowerCase();
   if (encoding && encoding !== "identity") {
@@ -100,9 +110,12 @@ export class ListingPages {
       brandScanErrors.create("BRAND_SCAN.PAGE_LIMIT", { details: { maxBytes: request.maxBytes } });
     const { defaults, channels } = this.deps.settings;
     const options = { ...channelOptions(defaults, channels[request.channel]), ...request.options };
+    const origins = this.deps.settings.siteOrigins?.includes(request.channel)
+      ? { origins: request.origins }
+      : {};
     try {
       return await this.deps.client.get(
-        { target, options, maxBytes: request.maxBytes, tooLarge },
+        { target, options, maxBytes: request.maxBytes, tooLarge, ...origins },
         request.timeoutMs === undefined
           ? signal
           : AbortSignal.any([signal, AbortSignal.timeout(request.timeoutMs)]),

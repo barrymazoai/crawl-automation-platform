@@ -28,6 +28,8 @@ import {
 } from "@crawl-automation/v3-contracts";
 import { COLLECTION_WORKFLOW, ProductPipelineInputSchema } from "@crawl-automation/workflows";
 import ipaddr from "ipaddr.js";
+
+const CaptureModeSchema = z.enum(["http", "browser"]);
 import { z } from "zod";
 import { BrandScanSettingsSchema } from "./brand-scan-config.js";
 import { checkApiResources } from "./resources/resource-check.js";
@@ -73,7 +75,11 @@ export const ApiConfigSchema = z
         queues: ProductPipelineInputSchema.shape.queues,
         channels: z.partialRecord(
           ChannelIdSchema,
-          z.strictObject({ resources: ResourceGateSchema }),
+          z.strictObject({
+            resources: ResourceGateSchema,
+            /** A capture mode's own permits (KAN-311: DTC `http` sites take the ScraperAPI lane). */
+            captureResources: z.partialRecord(CaptureModeSchema, ResourceGateSchema).optional(),
+          }),
         ),
       })
       .default({ queues: { activities: "none", plan: "none", label: "none" }, channels: {} }),

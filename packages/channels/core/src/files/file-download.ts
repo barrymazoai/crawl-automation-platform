@@ -4,7 +4,7 @@ import { abortable } from "./abortable.js";
 import { readFileBody } from "./file-body.js";
 import { responseDiagnostics } from "./file-diagnostics.js";
 import { fileErrors } from "./file-errors.js";
-import { inspectMedia } from "./file-media.js";
+import { inspectMedia, storableImage } from "./file-media.js";
 import { permittedUrl, transportAddress } from "./file-network.js";
 import { acquiredImageId, fileHash, FILE_POLICY } from "./file-policy.js";
 import type { DnsResolver, Response, SourceLease } from "./file-ports.js";
@@ -63,13 +63,24 @@ function inspectDownloadedMedia(
 function acquired(
   input: FileAcquireInput,
   diagnostics: ReturnType<typeof responseDiagnostics>,
-  bytes: Buffer,
+  downloaded: Buffer,
 ) {
+  // A BMP is stored as the PNG of its pixels (KAN-311); the PNG encoding is deterministic, so a known file's hash
+  // is either the original's or the stored PNG's.
+  const stored = storableImage(downloaded, FILE_POLICY.maxPixels);
+  const bytes = stored.bytes;
   const digest = fileHash(bytes);
-  if (input.expectedSha256 !== null && input.expectedSha256 !== digest) {
+  if (
+    input.expectedSha256 !== null &&
+    input.expectedSha256 !== digest &&
+    input.expectedSha256 !== fileHash(downloaded)
+  ) {
     throw fileErrors.create("ARTIFACT.INTEGRITY");
   }
-  const media = inspectDownloadedMedia(bytes, diagnostics);
+  const media = inspectDownloadedMedia(
+    bytes,
+    stored.convertedFrom ? { ...diagnostics, contentType: null } : diagnostics,
+  );
   const file = ArtifactRefSchema.parse({
     schemaVersion: 1,
     artifactId: acquiredImageId(input.operationId),

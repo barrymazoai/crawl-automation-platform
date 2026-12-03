@@ -1,6 +1,48 @@
+import { decodeRgb } from "@huh-david/bmp-js";
+import { encode as encodePng } from "fast-png";
 import { imageSize } from "image-size";
 import { isAppError } from "@crawl-automation/platform";
 import { fileErrors } from "./file-errors.js";
+
+/** A Windows bitmap: `BM`, then its file size, and a BITMAPINFOHEADER-sized (or larger) DIB header. */
+function isBmp(bytes: Buffer): boolean {
+  return (
+    bytes.length > 26 && bytes.toString("ascii", 0, 2) === "BM" && bytes.readUInt32LE(14) >= 12
+  );
+}
+
+/**
+ * Owner 2026-12-03 (KAN-311): some stores publish label images as BMP (nutrisupreme.com: `mod9.bmp`, `nac9.bmp`);
+ * OCR and vision read PNG, JPEG or WebP only. A downloaded BMP is decoded and stored as a lossless PNG of the same
+ * pixels; every other file is kept byte for byte. The decoder refuses an image over the pixel limit before decoding.
+ */
+export function storableImage(
+  raw: Uint8Array,
+  maxPixels: number,
+): { bytes: Buffer; convertedFrom: "image/bmp" | null } {
+  const bytes = Buffer.from(raw);
+  if (!isBmp(bytes)) {
+    return { bytes, convertedFrom: null };
+  }
+  const width = Math.abs(bytes.readInt32LE(18));
+  const height = Math.abs(bytes.readInt32LE(22));
+  if (!width || !height || width * height > maxPixels) {
+    throw fileErrors.create("ARTIFACT.DIMENSIONS");
+  }
+  try {
+    const decoded = decodeRgb(bytes);
+    const png = encodePng({
+      width: decoded.width,
+      height: decoded.height,
+      data: decoded.data,
+      channels: 3,
+      depth: 8,
+    });
+    return { bytes: Buffer.from(png), convertedFrom: "image/bmp" };
+  } catch (cause) {
+    throw fileErrors.create("ARTIFACT.INTEGRITY", { cause });
+  }
+}
 
 function mediaTypeOf(bytes: Buffer) {
   if (bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) {

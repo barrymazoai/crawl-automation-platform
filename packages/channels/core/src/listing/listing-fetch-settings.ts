@@ -15,4 +15,6 @@ export const ListingFetchSettingsSchema = z.strictObject({
   }),
   scraperApi: ScraperApiAccessSchema,
   channels: z.partialRecord(z.enum(CHANNEL_IDS), ListingChannelSettingsSchema).default({}),
+  /** Channels listed from the sites their own verified policy names (owner 2026-12-03, KAN-311: DTC). */
+  siteOrigins: z.array(z.enum(CHANNEL_IDS)).max(CHANNEL_IDS.length).optional(),
 });

@@ -14,10 +14,12 @@ export function createListingPages(
     route: ScraperApiRoute;
     scraperApi: ScraperApiAccess;
     channels: Partial<Record<ChannelId, ListingChannelSettings>>;
+    /** Channels listed from the sites their own verified policy names (KAN-311: DTC sitemaps). */
+    siteOrigins?: readonly ChannelId[] | undefined;
   },
   remote: ObjectStore,
 ): ListingPages {
-  const { route, scraperApi, channels } = settings;
+  const { route, scraperApi, channels, siteOrigins } = settings;
   return new ListingPages({
     client: new ScraperApiClient(scraperApi),
     settings: {
@@ -35,6 +37,7 @@ export function createListingPages(
           options,
         ]),
       ),
+      ...(siteOrigins ? { siteOrigins } : {}),
     },
     remote,
   });

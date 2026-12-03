@@ -1,6 +1,9 @@
 import type { ChannelId } from "@crawl-automation/v3-contracts";
 import type { ScraperApiOptions } from "@crawl-automation/platform";
 
+/** What a listing page answers with; `xml` is a sitemap (DTC platform sitemaps, owner 2026-12-03). */
+export type ListingAnswer = "html" | "json" | "xml";
+
 /** One listing page to read for a scan: where it is archived (`label`) and what it answers with. */
 export interface ListingPageRequest {
   scanId: string;
@@ -8,7 +11,7 @@ export interface ListingPageRequest {
   url: string;
   /** Unique within the scan, e.g. `page-2` or `family-GNCTotalLean`. */
   label: string;
-  answer: "html" | "json";
+  answer: ListingAnswer;
   origins: readonly string[];
   maxBytes: number;
   /** Bounds the paid request only; a received original is still fully archived. */
