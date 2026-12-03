@@ -30,3 +30,4 @@ export * from "./agent/gallery-scope.js";
 export * from "./agent/gallery-selection.js";
 export * from "./scan-relevance.js";
 export * from "./catalog-sitemap.js";
+export * from "./catalog-store-api.js";

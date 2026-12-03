@@ -6,13 +6,15 @@ const siteFields = {
     .string()
     .max(253)
     .regex(/^[a-z0-9]+(?:[.-][a-z0-9]+)*\.[a-z]{2,}$/),
-  platform: z.enum(["shopify", "woocommerce", "jsonld", "bigcommerce", "wix", "custom"]),
+  platform: z.enum(["shopify", "woocommerce", "jsonld", "bigcommerce", "wix", "magento", "custom"]),
   /**
    * Overrides the platform's default capture route (owner 2026-10-20); absent keeps the default. `http` (owner
    * 2026-12-03, KAN-311): the site's sitemap or catalog API lists the products and the product pages are captured
    * over HTTP on the pipeline worker, without a browser or a model.
    */
   capture: z.enum(["platform", "agent", "http"]).optional(),
+  /** The sitemap the site's own robots.txt names, when it is not at the platform's usual address (KAN-311). */
+  sitemapUrl: z.url().max(4096).optional(),
 };
 const catalogAddress = z.url().max(4096);
 const brandCatalog = z.strictObject({
@@ -67,6 +69,9 @@ export const DtcSiteSettingsSchema = z.union([singleBrand, multiBrand]).superRef
     ctx.addIssue({ code: "custom", message: routeIssue });
   }
   const catalogs = site.kind === "multi-brand" ? site.brands : [site];
+  if (site.sitemapUrl && !ownCatalog(site.siteKey, site.sitemapUrl)) {
+    ctx.addIssue({ code: "custom", message: "The sitemap must be on the site's HTTPS origin" });
+  }
   if (catalogs.some((entry) => !ownCatalog(site.siteKey, entry.catalogUrl))) {
     ctx.addIssue({ code: "custom", message: "Catalogs must be on the site's HTTPS origin" });
   }

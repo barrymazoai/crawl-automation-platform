@@ -64,8 +64,10 @@ export type SiteAnalysisApplyResult = z.infer<typeof SiteAnalysisApplyResultSche
 export const SetDtcSiteRouteSchema = z.strictObject({
   requestId: z.uuid(),
   sourceId: z.uuid(),
-  platform: z.enum(["shopify", "woocommerce", "jsonld", "bigcommerce", "wix", "custom"]),
+  platform: z.enum(["shopify", "woocommerce", "jsonld", "bigcommerce", "wix", "magento", "custom"]),
   capture: z.enum(["platform", "agent", "http"]),
+  /** The sitemap the site's robots.txt names; absent keeps the stored one. */
+  sitemapUrl: z.url().max(4096).optional(),
 });
 export const DtcSiteRouteResultSchema = z.object({
   sourceId: z.uuid(),

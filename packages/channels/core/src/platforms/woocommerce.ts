@@ -1,6 +1,7 @@
 import { amount, availability } from "./commerce.js";
 import { identifier, object, parsePageJson, records, string } from "./json.js";
-import { readJsonLdProduct } from "./jsonld.js";
+import { jsonLdProducts, readJsonLdProduct } from "./jsonld.js";
+import { readWooCommerceTemplate } from "./woocommerce-template.js";
 import { selectedOrRequestedVariant } from "./selected-variant.js";
 import { platformPageErrors } from "./errors.js";
 import type { PlatformContext, PlatformProduct, PlatformVariant } from "./types.js";
@@ -48,19 +49,41 @@ function wooProductId(document: Document, form: Element | null): string | undefi
   );
 }
 
+/**
+ * WordPress serves one upload at several sizes (`…-500x551.jpg`) and as WebP copies (`….jpg.webp`). Each upload is
+ * listed once, at its first position, as its full-size file when the page names it (else its first copy).
+ */
+function distinctUploads(images: readonly string[]): string[] {
+  const uploads = new Map<string, string>();
+  for (const image of images) {
+    const path = image.replace(/\?.*$/, "");
+    const original = path
+      .replace(/(\.(?:jpe?g|png|gif))\.webp$/i, "$1")
+      .replace(/-\d+x\d+(\.[a-z0-9]+)$/i, "$1");
+    // WordPress keeps a large upload as `…-scaled.jpg`, its sizes named from the unscaled name.
+    const key = original.replace(/-scaled(\.[a-z0-9]+)$/i, "$1");
+    if (!uploads.has(key) || path === original) {
+      uploads.set(key, image);
+    }
+  }
+  return [...uploads.values()];
+}
+
 export function readWooCommerceProduct(
   document: Document,
   context: PlatformContext,
 ): PlatformProduct {
   const form = document.querySelector("form.variations_form");
   const observedId = wooProductId(document, form);
-  const product = readJsonLdProduct(document, context, observedId);
+  // A theme without the product's JSON-LD is read from WooCommerce's own template (KAN-311).
+  const product = jsonLdProducts(document).length
+    ? readJsonLdProduct(document, context, observedId)
+    : readWooCommerceTemplate(document, context, observedId);
   const productId = observedId ?? product.productId;
   const variants = form ? wooVariants(form, product.url) : [];
+  // A variable product's base address selects no variation: it stays the base product and its variations become
+  // their own tasks (`?variation_id=`), as every DTC platform does since step 2 (owner 2026-10-21; KAN-311).
   const selected = selectedOrRequestedVariant(document, variants, { url: context.url, root: form });
-  if (form && !selected) {
-    throw platformPageErrors.create("DTC.IDENTITY_UNVERIFIED");
-  }
   const variant = variants.find((entry) => entry.id === selected);
   return {
     ...product,
@@ -68,6 +91,7 @@ export function readWooCommerceProduct(
     productId,
     variants,
     selectedVariantId: selected,
+    images: distinctUploads(product.images),
     commerce: variant
       ? {
           ...product.commerce,
@@ -75,6 +99,8 @@ export function readWooCommerceProduct(
           availability: variant.availability,
           priceStatus: variant.price === null ? "not_observed" : "observed",
         }
-      : product.commerce,
+      : variants.length > 1
+        ? { ...product.commerce, price: null, priceStatus: "not_observed" }
+        : product.commerce,
   };
 }

@@ -87,13 +87,25 @@ export async function replaceAnalyzedSettings(tx: Queryable, input: SettingsInpu
   return { oldKind, newKind: settings.kind };
 }
 
+function routeSettings(
+  previous: Record<string, unknown>,
+  input: { platform: string; capture: string; sitemapUrl?: string | undefined },
+) {
+  return {
+    ...previous,
+    platform: input.platform,
+    capture: input.capture,
+    ...(input.sitemapUrl ? { sitemapUrl: input.sitemapUrl } : {}),
+  };
+}
+
 /**
  * Owner 2026-12-03 (KAN-311): one source's capture route and reader platform, changed in place. The old settings go
  * to the history (replaced by the same analysis, reason "route change"); unchanged settings are not rewritten.
  */
 export async function setSourceRoute(
   tx: Queryable,
-  input: { sourceId: string; platform: string; capture: string },
+  input: { sourceId: string; platform: string; capture: string; sitemapUrl?: string | undefined },
   validate: (settings: unknown) => void,
 ) {
   const rows = await tx.query<{ settings: Record<string, unknown>; analysis_id: string }>(
@@ -107,7 +119,7 @@ export async function setSourceRoute(
     });
   }
   const previous = row.settings;
-  const settings = { ...previous, platform: input.platform, capture: input.capture };
+  const settings = routeSettings(previous, input);
   validate(settings);
   if (isDeepStrictEqual(previous, settings)) {
     return { sourceId: input.sourceId, changed: false, previous, settings };

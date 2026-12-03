@@ -6,6 +6,7 @@ import {
   readJsonLdProduct,
   readShopifyProduct,
   readWixProduct,
+  readMagentoProduct,
   readWooCommerceProduct,
   pageBreadcrumbs,
   type FetchedPage,
@@ -41,6 +42,7 @@ export function readDtcProduct(
     jsonld: readJsonLdProduct,
     bigcommerce: readBigCommerceProduct,
     wix: readWixProduct,
+    magento: readMagentoProduct,
   };
   const context = {
     url: page.url,

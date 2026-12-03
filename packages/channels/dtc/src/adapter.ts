@@ -22,7 +22,7 @@ import {
 } from "./brand-source.js";
 import { dtcBrandSighting } from "./brand-sighting.js";
 import { dtcProjection, readDtcProjection } from "./projection.js";
-import { dtcSitemapScan } from "./catalog-sitemap.js";
+import { dtcHttpCatalogScan } from "./catalog-store-api.js";
 
 export interface DtcAdapter extends ChannelAdapter<DtcRendered> {
   readonly brandSources: readonly DtcBrandSource[];
@@ -209,7 +209,7 @@ export function createDtcAdapter(
  */
 function captureRoute(site: DtcSitePolicy | undefined) {
   return site?.capture === "http"
-    ? { mode: "http" as const, scan: { brandScan: dtcSitemapScan(site) } }
+    ? { mode: "http" as const, scan: { brandScan: dtcHttpCatalogScan(site) } }
     : { mode: "browser" as const, scan: {} };
 }
 

@@ -26,6 +26,8 @@ export interface DtcSitePolicy {
    */
   capture: DtcCaptureRoute;
   origins: readonly string[];
+  /** An `http` site's own sitemap address, when not the platform's usual one (KAN-311). */
+  sitemapUrl?: string | undefined;
   catalogUrl: string | null;
   brands: readonly DtcBrandCatalog[];
   imageOrigins: readonly string[];
@@ -102,6 +104,20 @@ const STORE_PRODUCT_PATH = /^\/(?:collections\/[^/]+\/)?products?\/[^/]+\/?$/;
  */
 const CUSTOM_PRODUCT_PATH = /^\/[^/?#][^?#]*$/;
 
+/**
+ * BigCommerce names a product page by its slug alone (/caffeine/), Wix by /product-page/<slug>. A WooCommerce store
+ * may rename its product base (vousvitamin.com: /shop/<slug>/); over HTTP its products are listed from its own Store
+ * API permalinks (KAN-311), so any page path is accepted there.
+ */
+function productPathOf(site: SiteInput): RegExp {
+  if (site.platform === "shopify") {
+    return STORE_PRODUCT_PATH;
+  }
+  return site.platform === "woocommerce" && site.capture !== "http"
+    ? STORE_PRODUCT_PATH
+    : CUSTOM_PRODUCT_PATH;
+}
+
 /** An unverified site is addressable, but reading waits for its browser-checked policy. */
 export function dtcSitePolicy(site: SiteInput): DtcSitePolicy {
   const origins = site.origins ?? [`https://${site.siteKey}`];
@@ -112,11 +128,7 @@ export function dtcSitePolicy(site: SiteInput): DtcSitePolicy {
     brands: [],
     origins,
     imageOrigins: [...origins, "https://cdn.shopify.com"],
-    // BigCommerce names a product page by its slug alone (/caffeine/), Wix by /product-page/<slug>.
-    productPath:
-      site.platform === "shopify" || site.platform === "woocommerce"
-        ? STORE_PRODUCT_PATH
-        : CUSTOM_PRODUCT_PATH,
+    productPath: productPathOf(site),
     ...site,
     capture:
       site.platform === "custom" ? "agent" : (site.capture ?? defaultCaptureRoute(site.platform)),
