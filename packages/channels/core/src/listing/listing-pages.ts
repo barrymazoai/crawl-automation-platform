@@ -13,17 +13,24 @@ import { brandScanErrors } from "./brand-scan.js";
 export type { ListingAnswer, ListingPageRequest, ListingPageRead } from "./listing-fetch-model.js";
 import type { ListingAnswer, ListingPageRequest, ListingPageRead } from "./listing-fetch-model.js";
 
-const MEDIA = { html: "text/html", json: "application/json", xml: "application/xml" } as const;
+const MEDIA = {
+  html: "text/html",
+  json: "application/json",
+  xml: "application/xml",
+  text: "text/plain",
+} as const;
 /** The content types each answer accepts; sitemaps are served as either XML type. */
 const ACCEPTED: Record<ListingAnswer, readonly string[]> = {
   html: ["text/html"],
   json: ["application/json"],
   xml: ["application/xml", "text/xml"],
+  text: ["text/plain"],
 };
 const NOT_EXPECTED = {
   html: "BRAND_SCAN.NOT_HTML",
   json: "BRAND_SCAN.NOT_JSON",
   xml: "BRAND_SCAN.NOT_XML",
+  text: "BRAND_SCAN.NOT_TEXT",
 } as const;
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 

@@ -2,7 +2,8 @@ import type { ChannelId } from "@crawl-automation/v3-contracts";
 import type { ScraperApiOptions } from "@crawl-automation/platform";
 
 /** What a listing page answers with; `xml` is a sitemap (DTC platform sitemaps, owner 2026-12-03). */
-export type ListingAnswer = "html" | "json" | "xml";
+/** `text`: a site's robots.txt, read for the sitemaps it names (KAN-311). */
+export type ListingAnswer = "html" | "json" | "xml" | "text";
 
 /** One listing page to read for a scan: where it is archived (`label`) and what it answers with. */
 export interface ListingPageRequest {

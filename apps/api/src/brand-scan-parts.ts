@@ -33,6 +33,7 @@ import {
 } from "@crawl-automation/platform";
 import { createR2Objects } from "@crawl-automation/platform";
 import type { BrandScanSettings } from "./brand-scan-config.js";
+import { siteRouteGuard } from "./site-analysis-parts.js";
 
 /** Browser sources run in Ego on the browser worker; HTTP sources never call these gateways. */
 export function browserScanners(
@@ -101,13 +102,12 @@ export function brandScanParts(parts: BrandScanDependencies): BrandScanParts {
   if (!settings || !pages) {
     return { brandScans, brandSources, runner: null };
   }
-  const readers = { registry, pages, browsers };
   const amazonQueue = new AmazonBrandScanQueue({
     queue: parts.queue,
     knownListings: (scan) => store.knownListings(scan.source, scan.scanId),
   });
   const deps: BrandScanRunnerDeps = {
-    ...readers,
+    ...{ registry, pages, browsers },
     channels: settings.channels,
     store,
     queue: { add: (input) => parts.queue.addScanDiscovery(input) },
@@ -115,6 +115,7 @@ export function brandScanParts(parts: BrandScanDependencies): BrandScanParts {
     log,
     amazonQueue,
     gatedListings: gatedListings(settings, parts.temporal),
+    routes: siteRouteGuard(database, log),
   };
   return { brandScans, brandSources, runner: new BrandScanRunner(deps, settings.runner) };
 }

@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Queryable } from "@crawl-automation/platform";
 import type { AnalyzedBrand } from "@crawl-automation/v3-contracts";
 import { z } from "zod";
-import { siteAnalysisErrors } from "@crawl-automation/app";
+import { analyzedCapture } from "@crawl-automation/app";
 
 type SettingsInput = {
   sourceId: string;
@@ -11,16 +11,19 @@ type SettingsInput = {
   singleBrand: boolean;
   /** KAN-253: the brand family whose own site lists this multi-brand catalog. */
   ownerBrand?: string;
+  /** KAN-311 step 2B: this deployment captures DTC over HTTP, so HTTP-readable stores start there. */
+  httpCapture?: boolean;
 };
 const StoredKindSchema = z.object({ kind: z.enum(["single-brand", "multi-brand"]) });
 
 function analyzedSettings(input: SettingsInput) {
   const { brand } = input;
-  const site = {
-    siteKey: brand.domain,
+  const capture = analyzedCapture({
     platform: brand.platform,
-    ...(brand.platform === "custom" ? { capture: "agent" } : {}),
-  };
+    singleBrand: input.singleBrand,
+    httpCapture: input.httpCapture === true,
+  });
+  const site = { siteKey: brand.domain, platform: brand.platform, ...(capture ? { capture } : {}) };
   return input.singleBrand
     ? { ...site, kind: "single-brand" as const, catalogUrl: brand.catalogUrl }
     : {
@@ -54,7 +57,11 @@ export async function insertAnalyzedSettings(tx: Queryable, input: SettingsInput
     "SELECT settings FROM dtc_source_settings WHERE source_id=$1",
     [sourceId],
   );
-  return isDeepStrictEqual(rows[0]?.settings, settings);
+  // An existing source matches whichever start route it was stored with; a new analysis never moves it.
+  const stored = rows[0]?.settings;
+  return [true, false].some((httpCapture) =>
+    isDeepStrictEqual(stored, analyzedSettings({ ...input, httpCapture })),
+  );
 }
 
 /** Caller holds the apply transaction. Keep the old policy before changing the current row. */
@@ -85,61 +92,6 @@ export async function replaceAnalyzedSettings(tx: Queryable, input: SettingsInpu
     [input.sourceId, input.analysisId, JSON.stringify(settings)],
   );
   return { oldKind, newKind: settings.kind };
-}
-
-function routeSettings(
-  previous: Record<string, unknown>,
-  input: { platform: string; capture: string; sitemapUrl?: string | undefined },
-) {
-  return {
-    ...previous,
-    platform: input.platform,
-    capture: input.capture,
-    ...(input.sitemapUrl ? { sitemapUrl: input.sitemapUrl } : {}),
-  };
-}
-
-/**
- * Owner 2026-12-03 (KAN-311): one source's capture route and reader platform, changed in place. The old settings go
- * to the history (replaced by the same analysis, reason "route change"); unchanged settings are not rewritten.
- */
-export async function setSourceRoute(
-  tx: Queryable,
-  input: { sourceId: string; platform: string; capture: string; sitemapUrl?: string | undefined },
-  validate: (settings: unknown) => void,
-) {
-  const rows = await tx.query<{ settings: Record<string, unknown>; analysis_id: string }>(
-    "SELECT settings, analysis_id FROM dtc_source_settings WHERE source_id=$1 FOR UPDATE",
-    [input.sourceId],
-  );
-  const row = rows[0];
-  if (!row) {
-    throw siteAnalysisErrors.create("SITE_ANALYSIS.SOURCE_NOT_FOUND", {
-      details: { sourceId: input.sourceId },
-    });
-  }
-  const previous = row.settings;
-  const settings = routeSettings(previous, input);
-  validate(settings);
-  if (isDeepStrictEqual(previous, settings)) {
-    return { sourceId: input.sourceId, changed: false, previous, settings };
-  }
-  await tx.query(
-    `INSERT INTO dtc_source_settings_history
-      (source_id,analysis_id,settings,replaced_by_analysis_id,reason)
-     VALUES ($1,$2,$3::jsonb,$2,$4)`,
-    [
-      input.sourceId,
-      row.analysis_id,
-      JSON.stringify(previous),
-      `route change: ${input.platform}/${input.capture}`,
-    ],
-  );
-  await tx.query("UPDATE dtc_source_settings SET settings=$2::jsonb WHERE source_id=$1", [
-    input.sourceId,
-    JSON.stringify(settings),
-  ]);
-  return { sourceId: input.sourceId, changed: true, previous, settings };
 }
 
 /**

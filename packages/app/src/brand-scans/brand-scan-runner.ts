@@ -1,9 +1,5 @@
 import { compareKnownScanListings } from "./scan-known-observations.js";
-import {
-  cancelledScanResult,
-  checkScanCancellation,
-  emptyScanResult,
-} from "./scan-cancellation.js";
+import { cancelledScanResult, emptyScanResult } from "./scan-cancellation.js";
 import { listingScanResult } from "./listing-scan-result.js";
 import { scanQueueMetrics } from "./scan-queue-metrics.js";
 import { setTimeout as delay } from "node:timers/promises";
@@ -14,13 +10,15 @@ import type { QueueService } from "../queue/queue-service.js";
 import type { QueuedProduct, QueueAddResult } from "../queue/queue-model.js";
 import type { BrandScanStore } from "./ports.js";
 import { hasScanTotalProof } from "./scan-completeness.js";
-import { readListing, type BrandListing } from "./scan-listing.js";
+import type { BrandListing } from "./scan-listing.js";
 import type { ScanReaders } from "./scan-listing.js";
 import type { ScanChannel, ScanRecord, ScanResult } from "./scan-model.js";
 import { revisitKnownUnpriced, scanExclusions } from "./scan-exclusions.js";
 import { isAmazonScan, type AmazonScanQueue } from "./amazon-scan-queue.js";
 import { appErrors } from "../errors.js";
 import type { GatedBrandListing } from "./scan-permits.js";
+import type { SiteRouteGuard } from "../site-analysis/site-route-guard.js";
+import { readScanListing } from "./scan-route-fallback.js";
 
 export const BrandScanRunnerSettingsSchema = z.strictObject({
   intervalMs: z.number().int().min(500).max(60_000).default(5_000),
@@ -38,6 +36,8 @@ export interface BrandScanRunnerDeps extends ScanReaders {
   /** Discovery-only port: the composition root binds add to QueueService.addScanDiscovery. */
   queue: Pick<QueueService, "add">;
   listings: Pick<ListingStateService, "requestRevisits">;
+  /** KAN-311 step 2B: a DTC site whose HTTP listing fails moves to the browser and is read again in the same scan. */
+  routes?: Pick<SiteRouteGuard, "afterListingFailure">;
   log: Logger;
 }
 
@@ -148,7 +148,7 @@ export class BrandScanRunner {
     result: ScanResult,
   ): Promise<ScanResult> {
     const amazon = isAmazonScan(scan) ? this.amazonQueue() : null;
-    const listing = await this.read(scan, signal);
+    const listing = await readScanListing(this.deps, scan, signal);
     if (scan.source.channel === "wholefoods") {
       listing.full = hasScanTotalProof(listing);
     }
@@ -176,20 +176,6 @@ export class BrandScanRunner {
     }
     const missing = listing.full ? await this.revisitMissing(scan, counts.missing) : 0;
     return { ...result, missing };
-  }
-
-  private read(scan: ScanRecord, signal: AbortSignal): Promise<BrandListing> {
-    const gated = this.deps.gatedListings?.[scan.source.channel as ScanChannel];
-    return gated
-      ? gated.read(scan, signal)
-      : readListing(
-          {
-            ...this.deps,
-            checkpoint: (scanId) => checkScanCancellation(this.deps.store, scanId),
-          },
-          scan,
-          signal,
-        );
   }
 
   /** The scan's ID makes replay return its admission receipt without inserting again. */

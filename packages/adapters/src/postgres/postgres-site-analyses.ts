@@ -18,13 +18,15 @@ import { oncePerRequest } from "./request-receipt.js";
 import { applySiteAnalysis } from "./site-analysis-apply.js";
 import { enqueueAnalyzedBrands } from "./site-analysis-enqueue.js";
 import { analyzedTasks } from "./site-analysis-tasks.js";
-import { setSourceRoute } from "./site-analysis-settings.js";
+import { setSourceRoute } from "./site-route-settings.js";
 
 const columns = `id AS "analysisId", url, limits, state, brands, archive_keys AS "archiveKeys", reasons`;
 export class PostgresSiteAnalyses implements SiteAnalysisStore {
   constructor(
     private readonly database: Database,
     private readonly log?: Pick<Logger, "info">,
+    /** KAN-311 step 2B: this deployment captures DTC over HTTP; HTTP-readable new stores start there. */
+    private readonly routes: { httpCapture: boolean } = { httpCapture: false },
   ) {}
   create(input: z.infer<typeof AnalyzeSiteSchema>, limits: SiteAnalysisLimits) {
     return this.database.transaction((tx) =>
@@ -87,8 +89,11 @@ export class PostgresSiteAnalyses implements SiteAnalysisStore {
           parse: SiteAnalysisApplyResultSchema.parse,
         },
         async () => {
-          const result = await applySiteAnalysis(tx, selection, (state) => {
-            needsReview = state === "needs-review";
+          const result = await applySiteAnalysis(tx, selection, {
+            onState: (state) => {
+              needsReview = state === "needs-review";
+            },
+            httpCapture: this.routes.httpCapture,
           });
           if (input.enqueue) {
             await enqueueAnalyzedBrands(

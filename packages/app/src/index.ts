@@ -62,6 +62,8 @@ export * from "./site-analysis/site-analysis-runner.js";
 export * from "./site-analysis/errors.js";
 export * from "./site-analysis/site-analysis-tasks.js";
 export * from "./site-analysis/family-names.js";
+export * from "./site-analysis/analyzed-route.js";
+export * from "./site-analysis/site-route-guard.js";
 
 export * from "./stops/stop-verification.js";
 export * from "./brand-enrichment/index.js";

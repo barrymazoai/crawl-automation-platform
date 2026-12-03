@@ -8,8 +8,10 @@ import {
   type QueueControl,
   type RunCanceller,
   type RunExecutions,
+  type SettledOutcome,
   type StartedItem,
 } from "./dispatch-model.js";
+import type { SiteRouteGuard } from "../site-analysis/site-route-guard.js";
 
 export const QueueDispatcherOptionsSchema = z.strictObject({
   intervalMs: z.number().int().min(500).max(60_000).default(5_000),
@@ -23,6 +25,8 @@ export interface QueueDispatcherDeps {
   canceller: RunCanceller;
   /** While true, nothing new starts; running items are still settled. */
   isPaused: () => Promise<boolean>;
+  /** KAN-311 step 2B: a DTC `http` site whose products are mostly refused moves to the browser route. */
+  routes?: Pick<SiteRouteGuard, "afterProductReview">;
   log: Logger;
 }
 
@@ -74,11 +78,27 @@ export class QueueDispatcher {
       if (outcome) {
         await this.deps.store.settle(item, outcome);
         this.deps.log.info({ ...identity(item), ...outcome }, "queue item settled");
+        await this.checkRoute(item, outcome);
       } else if (execution.status === "MISSING") {
         await this.finishStart(control, item);
       } else if (control.mode === "stopping" && !item.stopRequested) {
         await this.stop(item);
       }
+    }
+  }
+
+  /** The route check never holds the queue: a failure is logged and the next Review checks again. */
+  private async checkRoute(item: StartedItem, outcome: SettledOutcome): Promise<void> {
+    if (!this.deps.routes || item.channel !== "dtc" || outcome.state !== "review") {
+      return;
+    }
+    try {
+      await this.deps.routes.afterProductReview(item.sourceId, outcome.reason);
+    } catch (error) {
+      this.deps.log.warn(
+        { ...identity(item), err: error, code: errorCodeOf(error) },
+        "DTC route check failed",
+      );
     }
   }
 

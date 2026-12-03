@@ -1,3 +1,4 @@
+import { errorCodeOf } from "@crawl-automation/platform";
 import type { ListingScanContext, ListingScanOutcome } from "@crawl-automation/channels-core";
 import {
   listedProduct,
@@ -62,6 +63,45 @@ function childSitemaps(walk: SitemapWalk, locs: readonly string[]) {
     .map((loc) => ({ url: loc, typed: true }));
 }
 
+/** A missing or non-XML default sitemap sends the walk to the sitemaps robots.txt names. */
+const DEFAULT_SITEMAP_MISSING = new Set(["BRAND_SCAN.NOT_FOUND", "BRAND_SCAN.NOT_XML"]);
+const MAX_ROBOTS_BYTES = 512 * 1024;
+
+/** The sitemaps a site's robots.txt names on its own origin (phd.com: its index is not at /sitemap.xml). */
+async function robotsSitemaps(walk: SitemapWalk, context: ListingScanContext): Promise<string[]> {
+  const { read, record } = await readCatalog(walk.scan, context, {
+    url: `${walk.origin}/robots.txt`,
+    label: "robots",
+    answer: "text",
+    maxBytes: MAX_ROBOTS_BYTES,
+  });
+  const named = [...read.body.matchAll(/^\s*sitemap\s*:\s*(\S+)/gim)]
+    .map((match) => match[1] ?? "")
+    .filter((url) => URL.canParse(url) && new URL(url).origin === walk.origin);
+  record(named.length === 0);
+  return [...new Set(named)];
+}
+
+/** The default sitemap, or (when it is missing and none is configured) those robots.txt names. */
+async function readStart(
+  walk: SitemapWalk,
+  next: { url: string; typed: boolean },
+  context: ListingScanContext,
+): Promise<void> {
+  try {
+    await readSitemap(walk, next, context);
+  } catch (error) {
+    if (walk.scan.site.sitemapUrl || !DEFAULT_SITEMAP_MISSING.has(errorCodeOf(error) ?? "")) {
+      throw error;
+    }
+    const named = (await robotsSitemaps(walk, context)).filter((url) => !walk.seen.has(url));
+    if (!named.length) {
+      throw error;
+    }
+    walk.pending.push(...named.map((url) => ({ url, typed: false })));
+  }
+}
+
 /**
  * Owner 2026-12-03 (KAN-311): an `http` site lists its products from its own sitemap (an index is followed into its
  * product sitemaps on the same site); every sitemap is archived before it is parsed.
@@ -87,7 +127,7 @@ export async function readSitemapCatalog(
       walk.scan.capped = true;
       break;
     }
-    await readSitemap(walk, next, context);
+    await (next.url === plan.start ? readStart : readSitemap)(walk, next, context);
   }
   return catalogOutcome(walk.scan);
 }

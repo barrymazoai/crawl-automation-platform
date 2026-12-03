@@ -12,6 +12,7 @@ export const brandScanErrors = defineErrors({
   "BRAND_SCAN.NOT_JSON": source("The listing answer is not the expected JSON."),
   "BRAND_SCAN.NOT_HTML": source("The listing answer is not HTML."),
   "BRAND_SCAN.NOT_XML": source("The listing answer is not an XML sitemap."),
+  "BRAND_SCAN.NOT_TEXT": source("The site's robots.txt is not plain text."),
   "BRAND_SCAN.CATALOG_EMPTY": source("The site's sitemaps or store API list no product pages."),
   "BRAND_SCAN.TILE_IDENTITY": source("A product tile has no readable product ID or link."),
   "BRAND_SCAN.PAGINATION": source("The listing's next page does not follow this one."),

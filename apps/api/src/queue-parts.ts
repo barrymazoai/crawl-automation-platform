@@ -20,6 +20,7 @@ import {
 import type { Database, Logger, TemporalClient } from "@crawl-automation/platform";
 import type { ApiConfig } from "./config.js";
 import { persistedRegistry } from "./resources/channel-registry.js";
+import { siteRouteGuard } from "./site-analysis-parts.js";
 
 export { channelRegistry } from "./resources/channel-registry.js";
 
@@ -84,6 +85,7 @@ export function queueDispatcher(
       starter: parts.productRuns,
       canceller: parts.runs,
       isPaused: parts.isPaused,
+      routes: siteRouteGuard(parts.database, parts.log),
       log: parts.log,
     },
     settings,
