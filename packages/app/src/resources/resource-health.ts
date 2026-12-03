@@ -1,4 +1,4 @@
-import { setInterval } from "node:timers/promises";
+import { setInterval, setTimeout } from "node:timers/promises";
 import { ignoreAbort, resourceHealthErrors } from "@crawl-automation/platform";
 import type {
   ResourceHealthOptions,
@@ -9,6 +9,9 @@ import type {
 
 /** Refreshes only configured, controller-owned rows; a dead monitor is fenced by the stored TTL. */
 export class ResourceHealthMonitor {
+  /** Refreshes still in flight, so a hung probe or write is never started again on top of itself. */
+  private readonly pending = new Map<string, Promise<void>>();
+
   constructor(
     private readonly deps: ResourceHealthPorts,
     private readonly options: ResourceHealthOptions,
@@ -32,14 +35,52 @@ export class ResourceHealthMonitor {
       return;
     }
     await Promise.all(
-      Object.entries(this.options.resources).map(async ([resourceId, target]) => {
-        const reason = await this.reason(resourceId, target);
-        // A probe that finishes during shutdown must never publish a fresh healthy lease.
-        if (!signal.aborted) {
-          await this.write(resourceId, reason);
-        }
-      }),
+      Object.entries(this.options.resources).map(([resourceId, target]) =>
+        this.refresh(resourceId, target, signal),
+      ),
     );
+  }
+
+  /**
+   * One resource's probe and write, waited on for at most one lease. Past that the lease has lapsed
+   * anyway: the hang is logged and the loop goes on (Server 二, 2026-12-02: a write on a dropped
+   * database connection stopped every later refresh for 15 h without a log line).
+   */
+  private async refresh(
+    resourceId: string,
+    target: ResourceHealthTarget,
+    signal: AbortSignal,
+  ): Promise<void> {
+    if (this.pending.has(resourceId)) {
+      this.deps.log.warn(
+        { resourceId, code: "RESOURCE_HEALTH.REFRESH_PENDING" },
+        "previous resource health refresh still pending",
+      );
+      return;
+    }
+    const work = (async () => {
+      const reason = await this.reason(resourceId, target);
+      // A probe that finishes during shutdown must never publish a fresh healthy lease.
+      if (!signal.aborted) {
+        await this.write(resourceId, reason);
+      }
+    })().finally(() => this.pending.delete(resourceId));
+    this.pending.set(resourceId, work);
+    const timer = new AbortController();
+    try {
+      const outcome = await Promise.race([
+        work.then(() => "done" as const),
+        setTimeout(this.options.ttlMs, "timeout" as const, { signal: timer.signal }),
+      ]);
+      if (outcome === "timeout") {
+        this.deps.log.error(
+          { resourceId, timeoutMs: this.options.ttlMs, code: "RESOURCE_HEALTH.REFRESH_TIMEOUT" },
+          "resource health refresh timed out; its lease lapses",
+        );
+      }
+    } finally {
+      timer.abort();
+    }
   }
 
   async stop(): Promise<void> {

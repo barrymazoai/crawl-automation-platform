@@ -15,7 +15,8 @@ export interface Database extends Queryable {
 
 interface ClientLike {
   query(sql: string, values?: readonly unknown[]): Promise<{ rows: object[] }>;
-  release(): void;
+  /** An error destroys the connection instead of returning it to the pool. */
+  release(error?: Error): void;
 }
 
 /** The parts of `pg.Pool` the database uses, so tests can pass a fake. */
@@ -39,6 +40,8 @@ export class PostgresDatabase implements Database {
       query: async <Row extends object>(sql: string, values: readonly unknown[] = []) =>
         (await client.query(sql, values)).rows as Row[],
     };
+    // A connection whose rollback failed (a dead socket, a timed-out query) is never reused.
+    let broken: Error | undefined;
     try {
       await client.query("BEGIN");
       const result = await work(transaction);
@@ -46,11 +49,12 @@ export class PostgresDatabase implements Database {
       return result;
     } catch (error) {
       await client.query("ROLLBACK").catch((rollbackError: unknown) => {
+        broken = rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));
         recordRecovery(rollbackError, { operation: "database.rollback", originalError: error });
       });
       throw error;
     } finally {
-      client.release();
+      client.release(broken);
     }
   }
 
@@ -64,6 +68,12 @@ export function createDatabase(config: DatabaseConfig, log: Logger): Database {
     connectionString: config.connectionString,
     max: config.maxConnections,
     statement_timeout: config.statementTimeoutMs,
+    // statement_timeout is enforced by the server, so it cannot end a wait on a connection the server
+    // has already dropped (Server 二, 2026-12-02: a health write waited 15 h on one). The client-side
+    // limit fails such a query and pg-pool destroys its connection; keepalive lets the OS notice it.
+    query_timeout: config.statementTimeoutMs + 5_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
     connectionTimeoutMillis: 5_000,
   });
   pool.on("error", (error) => log.error({ err: error }, "idle database connection failed"));

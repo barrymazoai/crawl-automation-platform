@@ -231,6 +231,42 @@ describe("resource health", () => {
     ]);
   });
 
+  it("logs a refresh that outlasts its lease, keeps other resources fresh and never stacks a second one", async () => {
+    const { deps, options, lines, controller } = fixture({
+      cpu: { taskQueues: ["label"] },
+      model: { taskQueues: ["model"] },
+    });
+    const monitor = new ResourceHealthMonitor(deps, { ...options, ttlMs: 20 });
+    let finish: (rows: number) => void = () => undefined;
+    deps.repository.write.mockImplementation(async (state) =>
+      state.resourceId === "cpu"
+        ? new Promise<number>((resolve) => {
+            finish = resolve;
+          })
+        : 1,
+    );
+
+    await monitor.tick(controller.signal);
+    expect(lines).toEqual([
+      expect.objectContaining({ resourceId: "cpu", code: "RESOURCE_HEALTH.REFRESH_TIMEOUT" }),
+    ]);
+    await monitor.tick(controller.signal);
+    expect(lines[1]).toMatchObject({ resourceId: "cpu", code: "RESOURCE_HEALTH.REFRESH_PENDING" });
+    expect(deps.taskQueues.describe.mock.calls.map(([queue]) => queue)).toEqual([
+      "label",
+      "model",
+      "model",
+    ]);
+
+    finish(1);
+    await vi.waitFor(async () => {
+      await monitor.tick(controller.signal);
+      expect(
+        deps.taskQueues.describe.mock.calls.filter(([queue]) => queue === "label"),
+      ).toHaveLength(2);
+    });
+  });
+
   it("attempts every stop write even if one fails", async () => {
     const { deps, monitor, controller, lines } = fixture({
       cpu: { taskQueues: ["label"] },

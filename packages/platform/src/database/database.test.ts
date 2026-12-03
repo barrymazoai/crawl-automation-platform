@@ -5,11 +5,13 @@ interface FakePool {
   pool: PoolLike;
   statements: string[];
   released: () => boolean;
+  releasedWith: () => Error | undefined;
 }
 
 function fakePool(failingStatement?: string): FakePool {
   const statements: string[] = [];
   let released = false;
+  let releasedWith: Error | undefined;
   const run = async (sql: string) => {
     statements.push(sql);
     if (sql === failingStatement) {
@@ -17,15 +19,16 @@ function fakePool(failingStatement?: string): FakePool {
     }
     return { rows: [{ value: 1 }] };
   };
-  const release = () => {
+  const release = (error?: Error) => {
     released = true;
+    releasedWith = error;
   };
   const pool: PoolLike = {
     query: run,
     connect: async () => ({ query: run, release }),
     end: async () => undefined,
   };
-  return { pool, statements, released: () => released };
+  return { pool, statements, released: () => released, releasedWith: () => releasedWith };
 }
 
 describe("PostgresDatabase", () => {
@@ -46,7 +49,7 @@ describe("PostgresDatabase", () => {
   });
 
   it("rolls back and rethrows when the work fails", async () => {
-    const { pool, statements, released } = fakePool("UPDATE fails");
+    const { pool, statements, released, releasedWith } = fakePool("UPDATE fails");
     const database = new PostgresDatabase(pool);
 
     await expect(database.transaction((tx) => tx.query("UPDATE fails"))).rejects.toThrow(
@@ -54,11 +57,12 @@ describe("PostgresDatabase", () => {
     );
     expect(statements).toEqual(["BEGIN", "UPDATE fails", "ROLLBACK"]);
     expect(released()).toBe(true);
+    expect(releasedWith()).toBeUndefined();
   });
 });
 
-it("keeps the original transaction error when rollback also fails", async () => {
-  const { pool, released } = fakePool("ROLLBACK");
+it("keeps the original transaction error when rollback also fails, and discards the connection", async () => {
+  const { pool, released, releasedWith } = fakePool("ROLLBACK");
   const original = new Error("work failed");
   await expect(
     new PostgresDatabase(pool).transaction(async () => {
@@ -66,4 +70,5 @@ it("keeps the original transaction error when rollback also fails", async () => 
     }),
   ).rejects.toBe(original);
   expect(released()).toBe(true);
+  expect(releasedWith()?.message).toBe("query failed");
 });
