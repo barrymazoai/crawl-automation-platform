@@ -72,8 +72,13 @@ function stockOf(document: Document): string | null {
   return stock ? (STOCK[stock.toLowerCase()] ?? availability(stock)) : null;
 }
 
+/**
+ * BigCommerce states 0 when the price depends on the chosen option (larksupply.co eggshell-calcium shows
+ * "$50.00 - $265.00", 2026-12-03): a zero is not a sale price, so no price was observed.
+ */
 function metaCommerce(document: Document): CommerceEvidence {
-  const price = amount(meta(document, "product:price:amount"));
+  const stated = amount(meta(document, "product:price:amount"));
+  const price = stated !== null && Number(stated) > 0 ? stated : null;
   return {
     codec: "public-product-commerce/1",
     sku: null,
