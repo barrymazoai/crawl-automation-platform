@@ -14,9 +14,11 @@ import {
 } from "@crawl-automation/channel-dtc";
 import { PipelineCapture } from "@crawl-automation/app";
 import {
+  BrowserListingFetch,
   BrowserPages,
   BrowserProductCapture,
   HttpCapture,
+  ListingPages,
   ProductSourcePlans,
   type BrowserCaptureResult,
   type CaptureRequest,
@@ -69,12 +71,19 @@ export function buildBrowserParts(parts: CoreParts): BrowserParts {
   });
   const registry = parts.registry;
   const sourcePlans = browserSourcePlans(parts);
-  const dtc = dtcAgentParts(parts, dtcSites, { sourcePlans, pages: ego });
+  const listing = browserListing(parts, ego);
+  const dtc = dtcAgentParts(parts, dtcSites, { sourcePlans, pages: ego, listing });
   const capture = routedCapture(parts, { pages, sourcePlans, agent: dtc.product, sites: dtcSites });
   const scanner = buildBrowserScanners({
     ego,
     dtcSites,
-    dtcScanner: routedDtcScanner({ parts, ego, sites: dtcSites, agent: dtc.agentScanner }),
+    dtcScanner: routedDtcScanner({
+      parts,
+      ego,
+      sites: dtcSites,
+      agent: dtc.agentScanner,
+      listing,
+    }),
     ...scanSettings(settings),
     publication: parts.publication,
     rounds: ego,
@@ -91,17 +100,28 @@ export function buildBrowserParts(parts: CoreParts): BrowserParts {
   };
 }
 
+/** KAN-311 plan B: store API / sitemap reads in this browser, archived before they are parsed. */
+function browserListing(parts: CoreParts, ego: EgoPages) {
+  return new ListingPages({
+    client: new BrowserListingFetch(ego),
+    remote: parts.publication.remote,
+  });
+}
+
 function routedDtcScanner(deps: {
   parts: CoreParts;
   ego: EgoPages;
   sites: readonly DtcSitePolicy[];
   agent: ReturnType<typeof dtcAgentParts>["agentScanner"];
+  listing: ListingPages;
 }) {
-  const { parts, ego, sites, agent } = deps;
+  const { parts, ego, sites, agent, listing } = deps;
   return new DtcScanRoute({
     platform: new DtcBrandScan({
       pages: new DtcCatalogPages({ browser: ego, publication: parts.publication }),
       sites,
+      // KAN-311 plan B: other reader-backed stores list from their store API / sitemap in this browser.
+      listing,
     }),
     agent,
     sites,

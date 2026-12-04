@@ -25,8 +25,6 @@ export class PostgresSiteAnalyses implements SiteAnalysisStore {
   constructor(
     private readonly database: Database,
     private readonly log?: Pick<Logger, "info">,
-    /** KAN-311 step 2B: this deployment captures DTC over HTTP; HTTP-readable new stores start there. */
-    private readonly routes: { httpCapture: boolean } = { httpCapture: false },
   ) {}
   create(input: z.infer<typeof AnalyzeSiteSchema>, limits: SiteAnalysisLimits) {
     return this.database.transaction((tx) =>
@@ -93,7 +91,6 @@ export class PostgresSiteAnalyses implements SiteAnalysisStore {
             onState: (state) => {
               needsReview = state === "needs-review";
             },
-            httpCapture: this.routes.httpCapture,
           });
           if (input.enqueue) {
             await enqueueAnalyzedBrands(

@@ -106,14 +106,14 @@ const CUSTOM_PRODUCT_PATH = /^\/[^/?#][^?#]*$/;
 
 /**
  * BigCommerce names a product page by its slug alone (/caffeine/), Wix by /product-page/<slug>. A WooCommerce store
- * may rename its product base (vousvitamin.com: /shop/<slug>/); over HTTP its products are listed from its own Store
- * API permalinks (KAN-311), so any page path is accepted there.
+ * may rename its product base (vousvitamin.com: /shop/<slug>/); on the `http` and `platform` routes its products are
+ * listed from its own Store API permalinks or sitemap (KAN-311), so any page path is accepted there.
  */
 function productPathOf(site: SiteInput): RegExp {
   if (site.platform === "shopify") {
     return STORE_PRODUCT_PATH;
   }
-  return site.platform === "woocommerce" && site.capture !== "http"
+  return site.platform === "woocommerce" && site.capture !== "http" && site.capture !== "platform"
     ? STORE_PRODUCT_PATH
     : CUSTOM_PRODUCT_PATH;
 }

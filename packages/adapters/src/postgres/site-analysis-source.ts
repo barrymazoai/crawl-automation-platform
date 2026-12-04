@@ -13,8 +13,6 @@ type SourceInput = {
   replaceSettings: boolean;
   /** KAN-253: the brand family whose own site lists this catalog. */
   ownerBrand?: string;
-  /** KAN-311 step 2B: HTTP-readable stores start on `http` capture. */
-  httpCapture: boolean;
 };
 
 /** A correction only looks up existing brand and source identities. */
@@ -50,14 +48,14 @@ export async function applyAnalyzedSource(
 }
 
 async function insertSource(tx: Queryable, input: SourceInput & { brandId: string }) {
-  const { brand, brandId, analysisId, singleBrand, httpCapture } = input;
+  const { brand, brandId, analysisId, singleBrand } = input;
   const sources = await tx.query<Record<string, unknown>>(
     `INSERT INTO brand_source (brand_id,channel,region,url,enabled)
     VALUES ($1,'dtc','US',$2,true) RETURNING id`,
     [brandId, brand.catalogUrl],
   );
   const sourceId = z.uuid().parse(sources[0]?.["id"]);
-  const settings = { sourceId, analysisId, brand, singleBrand, httpCapture, ...owner(input) };
+  const settings = { sourceId, analysisId, brand, singleBrand, ...owner(input) };
   await insertAnalyzedSettings(tx, settings);
   return sourceId;
 }
@@ -87,13 +85,13 @@ async function matchSource(
   input: SourceInput & { row: Record<string, unknown>; brandId: string },
   result: SiteAnalysisApplyResult,
 ) {
-  const { row, brand, brandId, analysisId, singleBrand, replaceSettings, httpCapture } = input;
+  const { row, brand, brandId, analysisId, singleBrand, replaceSettings } = input;
   if (row["channel"] !== "dtc") {
     result.skipped.push({ name: brand.name, reason: "Existing source belongs to another channel" });
     return;
   }
   const sourceId = z.uuid().parse(row["id"]);
-  const settings = { sourceId, analysisId, brand, singleBrand, httpCapture, ...owner(input) };
+  const settings = { sourceId, analysisId, brand, singleBrand, ...owner(input) };
   if (replaceSettings) {
     const correction = await replaceAnalyzedSettings(tx, settings);
     if (row["url"] !== brand.catalogUrl) {

@@ -3,41 +3,17 @@ import {
   brandScanErrors,
   platformPageErrors,
   readShopifyCatalogPage,
-  type ListingPage,
-  type ListedProduct,
 } from "@crawl-automation/channels-core";
 import { dtcProductAddress, shopifyCatalogPageUrl, siteForBrandUrl } from "./address.js";
 import type { DtcCatalogPages } from "./catalog-pages.js";
 import { dtcDocument } from "./product.js";
 import { DTC_SITES, type DtcSitePolicy } from "./site-policy.js";
 import { dtcBrandSource, type DtcBrandSource } from "./brand-source.js";
-import { dtcBrandEvidence, type DtcBrandEvidence } from "./brand-evidence.js";
+import { dtcBrandEvidence } from "./brand-evidence.js";
+import { scanReaderCatalog, type DtcListingReads } from "./catalog-browser-scan.js";
 
-export interface DtcListedProduct extends ListedProduct {
-  productId?: string;
-  brand: string;
-  seller: string;
-  brandBasis: "page" | "source";
-  brandEvidence: DtcBrandEvidence;
-  /** The store's own filing, for the scan's supplement judgement; absent where the scan cannot read it. */
-  productTitle?: string;
-  productType?: string | null;
-  tags?: string[];
-}
-
-export interface DtcListingPage extends ListingPage {
-  products: DtcListedProduct[];
-}
-
-export interface DtcBrandScanResult {
-  sourceUrl: string;
-  source: DtcBrandSource;
-  pages: DtcListingPage[];
-  complete: boolean;
-  soldHere: boolean;
-  archiveKeys: string[];
-  stopped: "end" | "scroll_limit" | "page_limit";
-}
+export type { DtcBrandScanResult, DtcListedProduct, DtcListingPage } from "./brand-scan-model.js";
+import type { DtcBrandScanResult, DtcListingPage } from "./brand-scan-model.js";
 
 function listingPage(
   products: ReturnType<typeof readShopifyCatalogPage>,
@@ -126,13 +102,15 @@ export class DtcBrandScan {
       pages: Pick<DtcCatalogPages, "read">;
       sites?: readonly DtcSitePolicy[];
       maxPages?: number;
+      /** KAN-311 plan B: store API and sitemap reads in the browser, for the other reader-backed platforms. */
+      listing?: DtcListingReads;
     },
   ) {}
 
   async scan(request: BrowserScanRequest, signal: AbortSignal): Promise<DtcBrandScanResult> {
     const site = siteForBrandUrl(request.sourceUrl, this.deps.sites ?? DTC_SITES);
     if (site.platform !== "shopify") {
-      throw platformPageErrors.create("DTC.PLATFORM_UNVERIFIED");
+      return scanReaderCatalog({ request, site, listing: this.deps.listing }, signal);
     }
     const source = dtcBrandSource(request.sourceUrl, [site]);
     const state = initialState(source);

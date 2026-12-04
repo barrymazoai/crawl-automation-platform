@@ -18,6 +18,7 @@ export * from "./label-core-errors.js";
 export * from "./facts/label-sections.js";
 export * from "./listing/brand-scan.js";
 export * from "./listing/listing-pages.js";
+export * from "./listing/browser-listing.js";
 export * from "./listing/listing-pages-factory.js";
 export * from "./listing/listing-fetch-settings.js";
 export * from "./facts/index.js";

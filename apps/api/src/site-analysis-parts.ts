@@ -14,13 +14,8 @@ export function siteAnalysisService(parts: {
   config: ApiConfig;
   log: Logger;
 }) {
-  const { config } = parts;
-  // KAN-311 step 2B: new HTTP-readable stores start on `http` only where DTC can be listed and captured over HTTP.
-  const httpCapture =
-    !!config.pipeline.channels.dtc?.captureResources?.http &&
-    !!config.brandScans?.siteOrigins?.includes("dtc");
   return new SiteAnalysisService({
-    store: new PostgresSiteAnalyses(parts.database, parts.log, { httpCapture }),
+    store: new PostgresSiteAnalyses(parts.database, parts.log),
     gateway: new TemporalSiteAnalyses(parts.temporal.client, parts.config.brandScans?.permits.dtc),
     limits: SiteAnalysisLimitsSchema.parse(parts.config.siteAnalysis ?? {}),
     canEnqueue: !!parts.config.brandScans?.browserQueue && !!parts.config.brandScans.permits.dtc,

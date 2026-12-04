@@ -1,8 +1,8 @@
 /**
- * Owner 2026-12-03 (KAN-311 step 2B): store platforms whose product lists and product pages are read over plain
- * HTTP (store API or sitemap, then the platform's own reader). Shopify keeps its proven Ego platform route.
+ * Store platforms the platform reader reads from their own data (store API or sitemap listing, then the platform's
+ * product reader), in the browser like Shopify (owner 2026-12-04, KAN-311 plan B).
  */
-const HTTP_PLATFORMS: ReadonlySet<string> = new Set([
+const READER_PLATFORMS: ReadonlySet<string> = new Set([
   "woocommerce",
   "jsonld",
   "bigcommerce",
@@ -11,20 +11,17 @@ const HTTP_PLATFORMS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The capture route a newly analysed DTC source starts on: a custom store goes to the agent; a single-brand store on
- * an HTTP-readable platform starts on `http` when this deployment can capture DTC over HTTP; anything else keeps the
- * platform default (null, no `capture` key). An `http` site that turns out blocked is moved off it automatically
- * (SiteRouteGuard).
+ * The capture route a newly analysed DTC source starts on. Owner 2026-12-04 (KAN-311 plan B): a single-brand store on
+ * a reader-backed platform starts on the Ego `platform` route (browser page, program reader, no capture agent); a
+ * custom store goes to the agent; anything else keeps the platform default (null, no `capture` key: Shopify →
+ * platform, other multi-brand catalogs → agent). `http` is only ever set by hand (`brands.setDtcSiteRoute`).
  */
 export function analyzedCapture(input: {
   platform: string;
   singleBrand: boolean;
-  httpCapture: boolean;
-}): "agent" | "http" | null {
+}): "agent" | "platform" | null {
   if (input.platform === "custom") {
     return "agent";
   }
-  return input.httpCapture && input.singleBrand && HTTP_PLATFORMS.has(input.platform)
-    ? "http"
-    : null;
+  return input.singleBrand && READER_PLATFORMS.has(input.platform) ? "platform" : null;
 }

@@ -62,3 +62,27 @@ because Facts panels often live there; Shopline images keep their `?w=1220&h=150
 2. Private config (mode 600): worker `capture.siteOrigins: ["dtc"]`; API `brandScans.siteOrigins: ["dtc"]`; API
    `pipeline.channels.dtc.captureResources.http` = the ScraperAPI lane gate.
 3. `brands.setDtcSiteRoute` for the sites above (owner names them). Today's failed brands are not rerun.
+
+## Plan B (owner 2026-12-04): browser platform reader instead of automatic HTTP
+
+Test run 2026-12-03/04 (13 zero-product sites, sequential analyses): VitaBasix has WooCommerce marks but its Store
+API answers 500, so the agent recorded `custom` and 92 products went to the capture agent; Belt Nutrition (Magento,
+two brands) went to the agent as multi-brand; Life Nutrients' Store API 503 moved it off `http` without trying its
+sitemap. Owner choice: reader-backed stores are captured in Ego with the program reader, like Shopify.
+
+- **Analysis probe** (Server 二, after the nutrition check, before the agent): the home page source is read for
+  Shopify / WooCommerce / BigCommerce / Wix / Magento marks (`observedPlatform`), and the store API or sitemap is read
+  in the same browser (`probeSitePlatform`, archived under `v3/brand-scans/site-analysis-<id>/`). Brands on the probed
+  site take the probed platform when products were listed, or when the agent said custom / JSON-LD. One reason line
+  `PLATFORM_PROBE: …`; log `DTC_PLATFORM_PROBE`. A probe that cannot run leaves the agent's answer.
+- **Route**: `analyzedCapture` starts single-brand WooCommerce / JSON-LD / BigCommerce / Wix / Magento on `platform`
+  for both the API and the Supply Smart enrichment path; `http` only by `setDtcSiteRoute`. Multi-brand non-Shopify
+  catalogs stay on the agent. Existing sources match whatever route they are on.
+- **Browser listing**: `DtcBrandScan` lists those stores with `readHttpCatalog` over `BrowserListingFetch` (the page
+  opens the address, then `fetch`es it from inside the page for the exact bytes; `ListingPages` keeps archive, status,
+  type and size checks; same-site only). Anything that cannot be listed is DTC.PLATFORM_UNVERIFIED → agent scan.
+- **Store API fallback**: a WooCommerce Store API that is closed, refused, 5xx, not JSON or a ScraperAPI failure is
+  listed from the sitemap (was 404 only).
+
+Checks: `pnpm check` passes; affected suites 588 pass / 50 fail, the same 50 as the base. Marks checked on 19 real home
+pages (curl on Server 一): 17 correct; the 2 misses were bot-challenge pages that Ego gets past.

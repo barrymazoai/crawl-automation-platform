@@ -3,7 +3,8 @@ import {
   allowedTarget,
   scraperApiErrors,
   type ObjectStore,
-  type ScraperApiClient,
+  type ScraperApiPage,
+  type ScraperApiRequest,
   isAppError,
 } from "@crawl-automation/platform";
 import type { ScraperApiCaptureSettings } from "../capture/page-fetch.js";
@@ -64,14 +65,19 @@ function decode(bytes: Uint8Array): string {
 }
 
 /**
- * Brand listing pages through ScraperAPI, archived byte for byte in R2 before they are parsed. A page already
- * archived for this scan is read from the archive, never fetched again.
+ * Brand listing pages through ScraperAPI (or, for a DTC `platform` site, the browser: `BrowserListingFetch`, KAN-311
+ * plan B), archived byte for byte in R2 before they are parsed. A page already archived for this scan is read from
+ * the archive, never fetched again.
  */
 export class ListingPages {
   constructor(
     private readonly deps: {
-      client: Pick<ScraperApiClient, "get" | "provider">;
-      settings: ScraperApiCaptureSettings;
+      client: {
+        readonly provider: string;
+        get(request: ScraperApiRequest, signal: AbortSignal): Promise<ScraperApiPage>;
+      };
+      /** ScraperAPI's own options; absent for the browser, which is always held to the request's sites. */
+      settings?: ScraperApiCaptureSettings;
       remote: ObjectStore;
     },
   ) {}
@@ -115,11 +121,17 @@ export class ListingPages {
     const target = allowedTarget(request.url, request.origins).href;
     const tooLarge = () =>
       brandScanErrors.create("BRAND_SCAN.PAGE_LIMIT", { details: { maxBytes: request.maxBytes } });
-    const { defaults, channels } = this.deps.settings;
-    const options = { ...channelOptions(defaults, channels[request.channel]), ...request.options };
-    const origins = this.deps.settings.siteOrigins?.includes(request.channel)
-      ? { origins: request.origins }
-      : {};
+    const settings = this.deps.settings;
+    const options = settings
+      ? {
+          ...channelOptions(settings.defaults, settings.channels[request.channel]),
+          ...request.options,
+        }
+      : { ...request.options };
+    const origins =
+      !settings || settings.siteOrigins?.includes(request.channel)
+        ? { origins: request.origins }
+        : {};
     try {
       return await this.deps.client.get(
         { target, options, maxBytes: request.maxBytes, tooLarge, ...origins },

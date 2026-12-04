@@ -11,18 +11,12 @@ type SettingsInput = {
   singleBrand: boolean;
   /** KAN-253: the brand family whose own site lists this multi-brand catalog. */
   ownerBrand?: string;
-  /** KAN-311 step 2B: this deployment captures DTC over HTTP, so HTTP-readable stores start there. */
-  httpCapture?: boolean;
 };
 const StoredKindSchema = z.object({ kind: z.enum(["single-brand", "multi-brand"]) });
 
 function analyzedSettings(input: SettingsInput) {
   const { brand } = input;
-  const capture = analyzedCapture({
-    platform: brand.platform,
-    singleBrand: input.singleBrand,
-    httpCapture: input.httpCapture === true,
-  });
+  const capture = analyzedCapture({ platform: brand.platform, singleBrand: input.singleBrand });
   const site = { siteKey: brand.domain, platform: brand.platform, ...(capture ? { capture } : {}) };
   return input.singleBrand
     ? { ...site, kind: "single-brand" as const, catalogUrl: brand.catalogUrl }
@@ -57,11 +51,17 @@ export async function insertAnalyzedSettings(tx: Queryable, input: SettingsInput
     "SELECT settings FROM dtc_source_settings WHERE source_id=$1",
     [sourceId],
   );
-  // An existing source matches whichever start route it was stored with; a new analysis never moves it.
-  const stored = rows[0]?.settings;
-  return [true, false].some((httpCapture) =>
-    isDeepStrictEqual(stored, analyzedSettings({ ...input, httpCapture })),
-  );
+  // An existing source matches whatever capture route it is on now (its start route, `http` from KAN-311 step 2B, or
+  // a route set by hand or by the route guard); a new analysis never moves it.
+  return isDeepStrictEqual(withoutCapture(rows[0]?.settings), withoutCapture(settings));
+}
+
+function withoutCapture(settings: unknown) {
+  if (!settings || typeof settings !== "object") {
+    return settings;
+  }
+  const { capture: _capture, ...rest } = settings as Record<string, unknown>;
+  return rest;
 }
 
 /** Caller holds the apply transaction. Keep the old policy before changing the current row. */

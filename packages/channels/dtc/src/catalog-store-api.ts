@@ -16,6 +16,20 @@ import type { DtcSitePolicy } from "./site-policy.js";
 const MAX_API_PAGES = 50;
 const MAX_API_BYTES = 20 * 1024 * 1024;
 
+/**
+ * A WooCommerce Store API that is missing, closed, refused or answers something else (Life Nutrients 2026-12-03: 503
+ * through ScraperAPI) leaves the store's sitemap to list it; a cancelled or over-budget scan does not.
+ */
+const STORE_API_CLOSED: ReadonlySet<string> = new Set([
+  "BRAND_SCAN.NOT_FOUND",
+  "BRAND_SCAN.HTTP_STATUS",
+  "BRAND_SCAN.NOT_JSON",
+  "BRAND_SCAN.ACCESS_CHALLENGE",
+  "BRAND_SCAN.ENCODING",
+  "DTC.CATALOG_JSON_INVALID",
+  "SCRAPERAPI.PROVIDER_FAILURE",
+]);
+
 /** A platform's own product list: its page addresses, and the product pages one page names. */
 interface StoreApi {
   pageSize: number;
@@ -88,7 +102,7 @@ async function readStoreApi(
 /**
  * Owner 2026-12-03 (KAN-311): an `http` site's products, from its platform's own product list where it has one
  * (Shopify products.json, WooCommerce Store API), otherwise from its sitemap. A WooCommerce store whose Store API is
- * closed is listed from its sitemap.
+ * closed or failing is listed from its sitemap. The `platform` route reads the same lists in the browser.
  */
 export async function readHttpCatalog(
   site: DtcSitePolicy,
@@ -103,7 +117,8 @@ export async function readHttpCatalog(
   try {
     return await readStoreApi(site, wooApi(context.sourceUrl), context);
   } catch (error) {
-    if (errorCodeOf(error) !== "BRAND_SCAN.NOT_FOUND") {
+    context.signal.throwIfAborted();
+    if (!STORE_API_CLOSED.has(errorCodeOf(error) ?? "")) {
       throw error;
     }
     return readSitemapCatalog(site, context);

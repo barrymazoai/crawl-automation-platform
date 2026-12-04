@@ -24,13 +24,10 @@ type BrandApplication = {
   scoped: boolean;
   replaceSettings: boolean;
   family: z.infer<typeof ApplySiteAnalysisSchema>["family"];
-  httpCapture: boolean;
 };
 
 type ApplyOptions = {
   onState?: (state: "completed" | "needs-review") => void;
-  /** KAN-311 step 2B: HTTP-readable new stores start on `http` capture. */
-  httpCapture?: boolean;
 };
 
 export async function applySiteAnalysis(
@@ -64,7 +61,6 @@ export async function applySiteAnalysis(
         scoped: !!input.catalogUrl,
         replaceSettings: input.replaceSettings === true,
         family: input.family,
-        httpCapture: options.httpCapture === true,
       },
       result,
     );
@@ -159,7 +155,6 @@ async function applyBrand(tx: Queryable, input: BrandApplication, result: SiteAn
       analysisId: input.analysisId,
       singleBrand,
       replaceSettings: input.replaceSettings,
-      httpCapture: input.httpCapture,
       ...(input.family && !singleBrand ? { ownerBrand: input.family.ownerBrand } : {}),
     },
     result,
