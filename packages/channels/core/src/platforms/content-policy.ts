@@ -49,10 +49,19 @@ export function contentIdentity(root: Element | null, own: { url: string; produc
   };
 }
 
+/**
+ * A product's own ids: its data attributes, and WooCommerce's `type-product post-<id>` class. Product cards inside the
+ * product (Herb To Body's Flatsome "Must Have Items" sliders: 80 of the page's 90 images, 2026-12-04) carry other
+ * post ids, so they are foreign content like any other product's.
+ */
 function productIds(node: Element | null | undefined): string[] {
-  return ["data-product-id", "data-product_id"]
-    .map((name) => node?.getAttribute(name))
-    .filter((value): value is string => Boolean(value));
+  const post = node?.matches(".type-product")
+    ? /(?:^|\s)post-(\d+)(?:\s|$)/.exec(node.getAttribute("class") ?? "")?.[1]
+    : undefined;
+  return [
+    ...["data-product-id", "data-product_id"].map((name) => node?.getAttribute(name)),
+    post,
+  ].filter((value): value is string => Boolean(value));
 }
 
 /** A configured selector is exact; otherwise the shared root, then the narrow fallback. */
