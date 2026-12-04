@@ -15,6 +15,7 @@ import {
   readCatalog,
   type CatalogScan,
 } from "./catalog-scan-state.js";
+import { keepOneLanguage } from "./catalog-language.js";
 import type { DtcSitePolicy } from "./site-policy.js";
 
 interface SitemapWalk {
@@ -129,5 +130,6 @@ export async function readSitemapCatalog(
     }
     await (next.url === plan.start ? readStart : readSitemap)(walk, next, context);
   }
+  keepOneLanguage(walk.scan);
   return catalogOutcome(walk.scan);
 }

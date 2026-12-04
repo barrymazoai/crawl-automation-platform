@@ -25,6 +25,13 @@ export interface SitemapEntry {
 }
 
 const PRODUCT_PAGE = /\/(?:products?|product-page)\/[^/]+\/?$/;
+/**
+ * A child sitemap of products: Shopify sitemap_products_1.xml, Yoast/Rank Math product-sitemap2.xml, WordPress
+ * wp-sitemap-posts-product-1.xml. Product category / tag / brand / attribute sitemaps (product_cat-sitemap.xml,
+ * wp-sitemap-taxonomies-product_tag-1.xml) list taxonomy pages, not products (VitaBasix 2026-12-04).
+ */
+const PRODUCT_SITEMAP =
+  /^(?!.*taxonom)[^?#]*\/[^/]*product(?!s?[-_]?(?:cat|tag|brand|attr))[^/]*\.xml(?:\?|$)/i;
 
 /** A site's own sitemap address (from its robots.txt) wins over the platform's usual one. */
 export function sitemapPlan(site: DtcSitePolicy, origin: string): SitemapPlan {
@@ -53,7 +60,7 @@ function platformSitemap(site: DtcSitePolicy, origin: string): SitemapPlan {
     case "magento":
       return {
         start: `${origin}/sitemap.xml`,
-        productSitemap: /\/[^/]*products?[^/]*\.xml(?:\?|$)/i,
+        productSitemap: PRODUCT_SITEMAP,
         productPage: /^\/[^?#]+$/,
         productEntry: (entry) =>
           entry.images.some((image) => image.includes("/media/catalog/product/")),
@@ -62,7 +69,7 @@ function platformSitemap(site: DtcSitePolicy, origin: string): SitemapPlan {
     default:
       return {
         start: `${origin}/sitemap.xml`,
-        productSitemap: /\/[^/]*products?[^/]*\.xml(?:\?|$)/i,
+        productSitemap: PRODUCT_SITEMAP,
         productPage: PRODUCT_PAGE,
       };
   }
@@ -96,13 +103,19 @@ function text(node: Element | null | undefined): string | null {
   return node?.textContent?.trim() || null;
 }
 
+/** The store's own catalog page (a typed product sitemap may list /shop/ first). */
+function isCatalogPage(url: URL, site: DtcSitePolicy): boolean {
+  const trim = (path: string) => path.replace(/\/+$/, "");
+  return !!site.catalogUrl && trim(new URL(site.catalogUrl).pathname) === trim(url.pathname);
+}
+
 /** A same-site product page in this site's product-address form; anything else is not listed. */
 export function listedPage(raw: string, site: DtcSitePolicy): ListedProduct | null {
   if (!URL.canParse(raw)) {
     return null;
   }
   const url = new URL(raw);
-  if (!site.origins.includes(url.origin) || url.pathname === "/") {
+  if (!site.origins.includes(url.origin) || url.pathname === "/" || isCatalogPage(url, site)) {
     return null;
   }
   try {
