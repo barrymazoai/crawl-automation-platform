@@ -86,3 +86,10 @@ sitemap. Owner choice: reader-backed stores are captured in Ego with the program
 
 Checks: `pnpm check` passes; affected suites 588 pass / 50 fail, the same 50 as the base. Marks checked on 19 real home
 pages (curl on Server 一): 17 correct; the 2 misses were bot-challenge pages that Ego gets past.
+
+## TEXT.CODEX_OUTPUT_LIMIT on Server 二 (2026-12-04)
+
+- Symptom: 1,136 DTC Reviews since 11-14 (VitaBasix 13 today, plus two site analyses) failed in the Codex preflight (`assertCodexModel`), before any model work.
+- Cause, measured: `codex exec --approve-for-me` (added 10-02, 92d4cb39) writes `[projects."<cwd>"] trust_level = "trusted"` into the shared `~/.codex/config.toml` for every capture workspace (one per product; a trusted parent directory does not stop it). The file reached 6,383 tables / 1 MB; Codex's `config/read` answer was then 3,088,747 bytes on one line, over the 2 MB line limit of our app-server reader. With the cleaned file the same answer is 15,101 bytes.
+- Stop-gap: the temp-workspace tables (dtc-native, brand-research, legacy) were removed by hand (backup `~/.codex/config.toml.before-trust-cleanup-20261204T064335Z`, mode 600); all 1,136 Reviews requeued (owner).
+- Fix: every `runCodexCapture` removes its own workspace's table when it ends (`packages/platform/src/codex/capture-trust.ts`; atomic replace, keeps the file mode, leaves any table holding more than `trust_level`).

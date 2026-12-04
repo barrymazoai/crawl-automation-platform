@@ -13,6 +13,7 @@ import type { CodexExecutionConfig } from "./connection-settings.js";
 import { codexFailure } from "./errors.js";
 import { captureArguments } from "./capture-profile.js";
 import { stopCaptureGroup } from "./capture-stop.js";
+import { forgetCaptureTrust } from "./capture-trust.js";
 
 export interface CodexCaptureInput {
   cwd: string;
@@ -33,6 +34,18 @@ export const CAPACITY_RETRY_DELAYS_MS: readonly number[] = [60_000, 180_000];
 
 /** Full tools are isolated to capture; text/vision app-server settings remain evidence-only. */
 export async function runCodexCapture(
+  settings: CodexExecutionConfig,
+  input: CodexCaptureInput,
+  signal: AbortSignal,
+) {
+  try {
+    return await captureWithRetries(settings, input, signal);
+  } finally {
+    await forgetCaptureTrust(settings.codexHome, input.cwd);
+  }
+}
+
+async function captureWithRetries(
   settings: CodexExecutionConfig,
   input: CodexCaptureInput,
   signal: AbortSignal,
