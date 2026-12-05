@@ -99,3 +99,17 @@ pages (curl on Server 一): 17 correct; the 2 misses were bot-challenge pages th
 - Symptom: 185 of 406 Herb To Body (WooCommerce, Flatsome theme) products ended DTC.PAGE_LIMIT: more than 200 image URLs read from the product.
 - Cause, replayed on a new ScraperAPI capture of /p/dong-quai-root-powder (1 credit): the product root `.product.type-product.post-15236` holds two "Must Have Items" sliders of other products' cards (`div.product-small.product.type-product.post-63500`…): 80 of its 90 images, 413 URLs with their srcset sizes. The shared content policy only knew `.related` / `.upsells` / card classes, so the cards counted as the product's own.
 - Fix: `productIds` also reads WooCommerce's `type-product post-<id>` class, so a nested product with another post id is foreign content (same rule as another product's `data-product_id`). Replay: 413 URLs / error → 7 images (both pack sizes, two detail images, two icons).
+
+## Permits held by removed Ego spaces (2026-12-05)
+
+- Symptom: two DTC permits (space-16 since 2026-12-04 01:26Z, space-17 since 12:59Z) stayed CLEANUP_UNVERIFIED with
+  BROWSER.PAGE_CLEANUP_PENDING for 1,000+ verification rounds, each also holding one mini-model-account unit.
+- Cause: their rounds ran in Ego task spaces 5 (crawler-dtc-product-3) and 2 (crawler-brand-website); Ego removed both
+  spaces (Ego itself did not restart; process up since 11-27), and their pages went with them. Verification only looked
+  for rounds in the worker's current space number, so the old rounds could never be proven ended. Read-only listing on
+  Server 二: spaces 0/1/4/6/7, neither page in any crawler space, user space 0 only a New Tab.
+- Fix: BrowserRecovery handles a round of this host in another space number: when that space is no longer listed and
+  none of the round's pages is in any crawler (agent) space, both pages and round get a `browser-space-gone` proof
+  (`egoSpaceGone`, read-only; never closes, claims or takes over a space). Otherwise the round stays pending.
+- browser-worker-17 had kept the removed space number since its start, so space-17 reported SPACE_MISSING; a restart
+  finds crawler-brand-website by name again.

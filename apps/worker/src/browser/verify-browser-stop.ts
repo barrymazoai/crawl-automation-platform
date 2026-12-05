@@ -10,6 +10,7 @@ import {
   codexGroupAbsent,
   connectTemporal,
   egoCliAbsent,
+  egoSpaceGone,
   stopEgoRound,
   withPermitExecution,
   type PermitExecutionIdentity,
@@ -56,6 +57,8 @@ async function verifyOnHost(parts: CoreParts, input: Input): Promise<void> {
       cliAbsent: (recordedAt) => egoCliAbsent(settings.ego, recordedAt),
       codexAbsent: (identity) =>
         identity.kind === "codex" ? codexGroupAbsent(identity) : Promise.resolve(null),
+      spaceGone: (taskSpaceId, targetIds) =>
+        egoSpaceGone(settings.ego, { taskSpaceId, targetIds }, AbortSignal.timeout(60_000)),
       log: parts.log,
     });
     const executions = (permit?.cleanup?.executions ?? []).map((entry) => ({

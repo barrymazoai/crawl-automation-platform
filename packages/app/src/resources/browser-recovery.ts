@@ -29,6 +29,8 @@ export class BrowserRecovery {
       cliAbsent?(recordedAt: Date): Promise<Record<string, unknown> | null>;
       /** Host proof that a Codex process group recorded here has exited, when its own receipt was lost. */
       codexAbsent?(identity: PermitExecutionIdentity): Promise<Record<string, unknown> | null>;
+      /** Host proof that an earlier task space of this host was removed from Ego with none of these pages left. */
+      spaceGone?(taskSpaceId: number, targetIds: string[]): Promise<Record<string, unknown> | null>;
       log: Logger;
     },
   ) {}
@@ -82,6 +84,31 @@ export class BrowserRecovery {
     }
   }
 
+  /**
+   * KAN-311 (owner 2026-12-05): the round ran in an earlier task space of this host (Ego removed it, and this worker
+   * found its named space again under a new number). Nothing is closed here: the round ends only on proof that the
+   * old space is gone with none of its pages left in the crawler's spaces; otherwise it stays pending.
+   */
+  private async removedSpace(
+    round: PermitExecutionIdentity,
+    targets: BrowserRecoveryEntry["executions"],
+  ): Promise<void> {
+    if (round.kind !== "browser-round" || !this.deps.spaceGone) {
+      return;
+    }
+    const proof = await this.deps.spaceGone(
+      round.taskSpaceId,
+      targets.map((item) => item.identity.executionId),
+    );
+    if (!proof) {
+      return;
+    }
+    for (const target of targets.filter((item) => !item.stopped)) {
+      await provePermitExecutionStopped(target.identity, proof);
+    }
+    await provePermitExecutionStopped(round, proof);
+  }
+
   async recover(
     entry: BrowserRecoveryEntry,
     scope: { host: string; taskSpaceId: number },
@@ -89,26 +116,17 @@ export class BrowserRecovery {
     await this.codexGone(entry, scope);
     for (const execution of entry.executions) {
       const round = execution.identity;
-      if (!localRound(execution, scope) || nativeAgentRunning(round, entry)) {
+      if (!localRound(execution, scope.host) || nativeAgentRunning(round, entry)) {
         continue;
       }
-      const cli = entry.executions.find(
-        (item) =>
-          item.identity.executionId === `${round.executionId}/cli` &&
-          item.identity.metadata?.host === scope.host &&
-          "taskSpaceId" in item.identity &&
-          item.identity.taskSpaceId === scope.taskSpaceId,
-      );
+      const { spaceId, cli, targets } = roundParts(entry, round, scope.host);
       if (cli?.identity.kind !== "browser-cli" || !(cli.stopped || (await this.cliGone(cli)))) {
         continue;
       }
-      const targets = entry.executions.filter(
-        (item) =>
-          item.identity.kind === "browser" &&
-          item.identity.metadata?.roundId === round.executionId &&
-          item.identity.metadata.host === scope.host &&
-          item.identity.taskSpaceId === scope.taskSpaceId,
-      );
+      if (spaceId !== scope.taskSpaceId) {
+        await this.removedSpace(round, targets);
+        continue;
+      }
       await this.deps.stop({
         round,
         targets: targets.map((item) => item.identity),
@@ -127,16 +145,32 @@ function nativeAgentRunning(round: PermitExecutionIdentity, entry: BrowserRecove
   );
 }
 
-function localRound(
-  execution: BrowserRecoveryEntry["executions"][number],
-  scope: { host: string; taskSpaceId: number },
-): boolean {
+/** The round's CLI and pages, in the task space the round itself recorded. */
+function roundParts(entry: BrowserRecoveryEntry, round: PermitExecutionIdentity, host: string) {
+  const spaceId = round.kind === "browser-round" ? round.taskSpaceId : -1;
+  const cli = entry.executions.find(
+    (item) =>
+      item.identity.executionId === `${round.executionId}/cli` &&
+      item.identity.metadata?.host === host &&
+      "taskSpaceId" in item.identity &&
+      item.identity.taskSpaceId === spaceId,
+  );
+  const targets = entry.executions.filter(
+    (item) =>
+      item.identity.kind === "browser" &&
+      item.identity.metadata?.roundId === round.executionId &&
+      item.identity.metadata.host === host &&
+      item.identity.taskSpaceId === spaceId,
+  );
+  return { spaceId, cli, targets };
+}
+
+function localRound(execution: BrowserRecoveryEntry["executions"][number], host: string): boolean {
   const identity = execution.identity;
   return (
     !execution.stopped &&
     identity.kind === "browser-round" &&
-    identity.taskSpaceId === scope.taskSpaceId &&
-    identity.metadata?.host === scope.host &&
+    identity.metadata?.host === host &&
     ["ego-single-page/1", "ego-native-capture/1"].includes(String(identity.metadata?.protocol))
   );
 }

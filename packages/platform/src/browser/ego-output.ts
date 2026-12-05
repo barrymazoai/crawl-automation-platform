@@ -26,6 +26,12 @@ const MessageSchema = z.discriminatedUnion("kind", [
     ownership: z.string().nullable(),
     code: z.string().nullable(),
   }),
+  z.object({
+    kind: z.literal("spaces"),
+    spaceIds: z.array(z.number().int().nonnegative()),
+    /** Tabs of the crawler's own (agent) spaces only; a user's space is never read. */
+    agentTargets: z.array(z.string()),
+  }),
   z.object({ kind: z.literal("stop"), reason: z.literal("user-control") }),
   z.object({ kind: z.literal("opened"), targetId: z.string().min(1) }),
   z.object({

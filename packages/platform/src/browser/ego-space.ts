@@ -43,3 +43,47 @@ export async function resolveEgoSpace(
   }
   return space.spaceId;
 }
+
+function spaceGoneScript(): string {
+  return `const emit = value => console.log(${JSON.stringify(EGO_MARKER)} + JSON.stringify(value));
+const spaces = await listTaskSpaces();
+const agentTargets = [];
+for (const space of spaces) {
+  if (space.ownership !== "agent") continue;
+  const tabs = await (await taskSpace(space.id ?? space.spaceId)).tabs();
+  agentTargets.push(...tabs.map(tab => tab.targetId));
+}
+emit({ kind: "spaces", spaceIds: spaces.map(space => space.id ?? space.spaceId), agentTargets });`;
+}
+
+/**
+ * KAN-311 (owner 2026-12-05): a round's task space can be ended and removed by Ego while the crawler still holds its
+ * permit (Server 二 spaces 5 and 2, 2026-12-04); the removed space's pages go with it, so closing them by that space's
+ * number can never be confirmed. Proof only when the recorded space is no longer listed and none of the round's pages
+ * is in any of the crawler's own spaces. Read-only: never opens, closes, claims or takes over a space.
+ */
+export async function egoSpaceGone(
+  settings: EgoSettings,
+  round: { taskSpaceId: number; targetIds: readonly string[] },
+  signal: AbortSignal,
+): Promise<Record<string, unknown> | null> {
+  const execution = await executeEgoScript(settings, { script: spaceGoneScript(), signal });
+  const listed = execution.messages.find((message) => message.kind === "spaces");
+  if (execution.answer.failed || execution.failure || !listed) {
+    return null;
+  }
+  const { taskSpaceId, targetIds } = round;
+  if (
+    listed.spaceIds.includes(taskSpaceId) ||
+    targetIds.some((targetId) => listed.agentTargets.includes(targetId))
+  ) {
+    return null;
+  }
+  return {
+    kind: "browser-space-gone",
+    taskSpaceId,
+    targetIds,
+    listedSpaces: listed.spaceIds,
+    observedAt: new Date().toISOString(),
+  };
+}
