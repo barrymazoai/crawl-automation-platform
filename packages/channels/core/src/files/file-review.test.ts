@@ -10,7 +10,7 @@ import { AcquireFileModule } from "./acquire-file-module.js";
 import { fileErrors } from "./file-errors.js";
 import { FileEvidence } from "./file-evidence.js";
 import { FILE_CONFIG_FINGERPRINT, fileHash } from "./file-policy.js";
-import type { Response, SourceLease } from "./file-ports.js";
+import type { DnsResolver, FileTransport, Response, SourceLease } from "./file-ports.js";
 import { recordFileReview, type FileEvidenceStores } from "./file-review.js";
 
 const sourceUrl = "https://shop.test/image.jpg?signature=source-secret";
@@ -61,7 +61,10 @@ function response(status: number, headers: Response["headers"], bytes = Buffer.a
   return { status, headers, body: { [Symbol.asyncIterator]: readBody }, close: vi.fn(), readBody };
 }
 
-function setup(responses: Response[] = []) {
+function setup(
+  responses: Response[] = [],
+  network: { dns?: DnsResolver; targetResolution?: FileTransport["targetResolution"] } = {},
+) {
   const input = fileInput();
   const local = memoryStore();
   const records = new Map<string, ReviewRecord>();
@@ -88,14 +91,18 @@ function setup(responses: Response[] = []) {
     resourceId: input.resourceId,
     url: sourceUrl,
     allowedOrigins: ["https://shop.test", "https://cdn.test"],
-    transport: { egressId: input.binding.egressId, targetResolution: "system", get },
+    transport: {
+      egressId: input.binding.egressId,
+      targetResolution: network.targetResolution ?? "system",
+      get,
+    },
     assertActive: vi.fn(),
     headersFor: () => ({ authorization: "request-secret" }),
     release: vi.fn(async () => undefined),
   };
   const module = new AcquireFileModule(new FileEvidence(stores), {
     access: { acquire: async () => lease },
-    dns: { resolve: vi.fn() },
+    dns: network.dns ?? { resolve: vi.fn() },
   });
   return { input, local, stores, records, get, lease, module };
 }
@@ -241,5 +248,95 @@ describe("file failure Review diagnostics", () => {
       byteSize: 0,
     });
     expect(JSON.stringify(review)).not.toContain("secret");
+  });
+});
+
+/** A Node system error as the https/dns modules raise it; its message must never reach a Review. */
+function systemError(code: string, syscall: string) {
+  return Object.assign(new Error(`${syscall} ${code} secret-host`), { code, syscall });
+}
+
+describe("network failure Review diagnostics (KAN-301)", () => {
+  it("names the request phase, the system code and syscall, never the message", async () => {
+    const fixture = setup();
+    fixture.get.mockRejectedValueOnce(systemError("ECONNRESET", "read"));
+    const review = await runReview(fixture, "SOURCE.NETWORK_UNAVAILABLE");
+    expect(review.rawError.details).toEqual({
+      input: fixture.input,
+      networkPhase: "request",
+      networkCode: "ECONNRESET",
+      networkSyscall: "read",
+      addressFamily: null,
+      sourceUrl: "https://shop.test/image.jpg",
+      elapsedMs: expect.any(Number),
+    });
+  });
+
+  it("names the body phase when the connection drops while the image streams", async () => {
+    const dropped = {
+      status: 200,
+      headers: { "content-type": "image/jpeg" },
+      body: {
+        async *[Symbol.asyncIterator]() {
+          yield Buffer.from([0xff, 0xd8]);
+          throw systemError("ECONNRESET", "read");
+        },
+      },
+      close: vi.fn(),
+    } satisfies Response;
+    const fixture = setup([dropped]);
+    const review = await runReview(fixture, "SOURCE.NETWORK_UNAVAILABLE");
+    expect(review.rawError.details).toMatchObject({
+      networkPhase: "body",
+      networkCode: "ECONNRESET",
+      sourceUrl: "https://shop.test/image.jpg",
+    });
+    expect(dropped.close).toHaveBeenCalled();
+  });
+
+  it("names the dns phase for a pinned transport whose lookup fails", async () => {
+    const dns = { resolve: vi.fn().mockRejectedValue(systemError("ENOTFOUND", "getaddrinfo")) };
+    const fixture = setup([], { dns, targetResolution: "local-pinned" });
+    const review = await runReview(fixture, "SOURCE.NETWORK_UNAVAILABLE");
+    expect(review.rawError.details).toMatchObject({
+      networkPhase: "dns",
+      networkCode: "ENOTFOUND",
+      networkSyscall: "getaddrinfo",
+      addressFamily: null,
+    });
+    expect(fixture.get).not.toHaveBeenCalled();
+  });
+
+  it("names the timeout phase when the acquisition deadline passes", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const fixture = setup();
+      fixture.get.mockImplementationOnce(() => new Promise<Response>(() => undefined));
+      const outcome = fixture.module.run(fixture.input, new AbortController().signal);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await expect(outcome).resolves.toMatchObject({ code: "SOURCE.NETWORK_UNAVAILABLE" });
+      const review = [...fixture.records.values()][0];
+      expect(review?.rawError.details).toMatchObject({
+        networkPhase: "timeout",
+        networkCode: null,
+        sourceUrl: "https://shop.test/image.jpg",
+      });
+      expect(review?.rawError.details).not.toHaveProperty("networkTimeout");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a code that is not a system error code out of the Review", async () => {
+    const fixture = setup();
+    fixture.get.mockRejectedValueOnce(
+      Object.assign(new Error("boom"), { code: "secret value", syscall: "Not A Syscall" }),
+    );
+    const review = await runReview(fixture, "SOURCE.NETWORK_UNAVAILABLE");
+    expect(review.rawError.details).toMatchObject({
+      networkPhase: "request",
+      networkCode: null,
+      networkSyscall: null,
+    });
   });
 });

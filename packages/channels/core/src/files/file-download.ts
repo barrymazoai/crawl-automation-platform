@@ -2,7 +2,11 @@ import { isAppError } from "@crawl-automation/platform";
 import { ArtifactRefSchema, type FileAcquireInput } from "@crawl-automation/v3-contracts";
 import { abortable } from "./abortable.js";
 import { readFileBody } from "./file-body.js";
-import { responseDiagnostics } from "./file-diagnostics.js";
+import {
+  describeNetworkFailure,
+  responseDiagnostics,
+  type NetworkPhase,
+} from "./file-diagnostics.js";
 import { fileErrors } from "./file-errors.js";
 import { inspectMedia, storableImage } from "./file-media.js";
 import { permittedUrl, transportAddress } from "./file-network.js";
@@ -121,29 +125,51 @@ function sourceHeaders(lease: SourceLease, url: URL, initial: URL) {
   );
 }
 
-export async function downloadFile(request: Download, signal: AbortSignal) {
-  const { lease, input, dns } = request;
-  assertFileSession(lease, input);
+/** Where the current request stands, so a network failure can name its phase. */
+interface DownloadState {
+  url: URL;
+  phase: NetworkPhase;
+  family: 4 | 6 | null;
+}
+
+/** One GET of the current URL: resolve (when pinned), then ask the transport. */
+async function requestOnce(
+  request: Download,
+  step: { at: DownloadState; initial: URL; active: () => void },
+  signal: AbortSignal,
+) {
+  const { lease, dns } = request;
+  const { at, initial, active } = step;
   const transport = lease.transport;
+  Object.assign(at, { phase: "dns", family: null });
+  const address = await abortable(
+    transportAddress({ url: at.url, transport, dns }, signal),
+    signal,
+  );
+  Object.assign(at, { phase: "request", family: address?.family ?? null });
+  active();
+  const headers = sourceHeaders(lease, at.url, initial);
+  return responseOf(transport.get(at.url, address, headers, signal), signal);
+}
+
+async function followRedirects(request: Download, at: DownloadState, signal: AbortSignal) {
+  const { lease, input } = request;
   const origins = [...lease.allowedOrigins];
-  const initial = permittedUrl(lease.url, origins);
+  const initial = at.url;
   const active = activeSession(request);
-  let url = initial;
   for (let redirects = 0; ; redirects++) {
     active();
     signal.throwIfAborted();
-    const address = await abortable(transportAddress({ url, transport, dns }, signal), signal);
-    active();
-    const headers = sourceHeaders(lease, url, initial);
-    const response = await responseOf(transport.get(url, address, headers, signal), signal);
+    const response = await requestOnce(request, { at, initial, active }, signal);
+    at.phase = "body";
     try {
       active();
       signal.throwIfAborted();
       if (redirectStatuses.has(response.status)) {
-        url = permittedUrl(redirectedUrl(response, url, redirects), origins);
+        at.url = permittedUrl(redirectedUrl(response, at.url, redirects), origins);
         continue;
       }
-      const diagnostics = responseDiagnostics(response, { initial, url, redirects });
+      const diagnostics = responseDiagnostics(response, { initial, url: at.url, redirects });
       if (response.status !== 200) {
         throw fileErrors.create("SOURCE.HTTP_STATUS", { details: diagnostics });
       }
@@ -159,5 +185,21 @@ export async function downloadFile(request: Download, signal: AbortSignal) {
     } finally {
       response.close();
     }
+  }
+}
+
+export async function downloadFile(request: Download, signal: AbortSignal) {
+  assertFileSession(request.lease, request.input);
+  const at: DownloadState = {
+    url: permittedUrl(request.lease.url, [...request.lease.allowedOrigins]),
+    phase: "dns",
+    family: null,
+  };
+  const startedAt = Date.now();
+  try {
+    return await followRedirects(request, at, signal);
+  } catch (error) {
+    // The phase it stood in names where the network failed (dns, request or body); other errors pass unchanged.
+    throw describeNetworkFailure(error, { ...at, startedAt });
   }
 }

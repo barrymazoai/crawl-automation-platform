@@ -70,7 +70,10 @@ function fileReview(failure: FileFailure): ReviewRecord {
   });
 }
 
-/** Same persisted Review shape; URL queries/fragments, credentials and transport errors stay out of it. */
+/**
+ * Same persisted Review shape; URL queries/fragments, credentials and transport error messages/stacks stay out of it.
+ * A network failure keeps only its phase, system error code/syscall, address family, URL origin+path and elapsed time.
+ */
 export async function recordFileReview(
   stores: FileEvidenceStores,
   failure: FileFailure,

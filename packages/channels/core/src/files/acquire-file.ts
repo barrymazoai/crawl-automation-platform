@@ -1,4 +1,5 @@
 import { isAppError } from "@crawl-automation/platform";
+import { describeNetworkFailure } from "./file-diagnostics.js";
 import { downloadFile } from "./file-download.js";
 import { fileErrors } from "./file-errors.js";
 import { checkedFileInput, FILE_POLICY } from "./file-policy.js";
@@ -20,8 +21,12 @@ export async function acquireFile(
   const input = checkedFileInput(raw);
   const controller = new AbortController();
   const signal = AbortSignal.any([abort, controller.signal]);
+  const startedAt = Date.now();
   const timer = setTimeout(
-    () => controller.abort(fileErrors.create("SOURCE.NETWORK_UNAVAILABLE")),
+    () =>
+      controller.abort(
+        fileErrors.create("SOURCE.NETWORK_UNAVAILABLE", { details: { networkTimeout: true } }),
+      ),
     FILE_POLICY.timeoutMs,
   );
   let lease: SourceLease | undefined;
@@ -32,12 +37,16 @@ export async function acquireFile(
     return await downloadFile({ input, lease, dns: source.dns }, signal);
   } catch (cause) {
     failed = true;
+    // A download failure already carries its phase; what is left failed obtaining the session or was cancelled.
     if (isAppError(cause)) {
-      throw cause;
+      throw describeNetworkFailure(cause, { phase: "session", startedAt });
     }
-    throw fileErrors.create(
-      signal.aborted ? "SOURCE.NETWORK_UNAVAILABLE" : "SOURCE.SESSION_UNAVAILABLE",
-      { cause },
+    throw describeNetworkFailure(
+      fileErrors.create(
+        signal.aborted ? "SOURCE.NETWORK_UNAVAILABLE" : "SOURCE.SESSION_UNAVAILABLE",
+        { cause },
+      ),
+      { phase: "aborted", startedAt },
     );
   } finally {
     clearTimeout(timer);
