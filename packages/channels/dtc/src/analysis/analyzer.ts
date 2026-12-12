@@ -10,6 +10,9 @@ import type { AnalysisRead } from "./model.js";
 import { brandPages, childBrands } from "./links.js";
 import { candidates, verifyCatalog } from "./verify.js";
 import type { AnalysisPage, AnalysisPages } from "./pages.js";
+import { isThirdPartyUrl } from "../third-party-hosts.js";
+
+const THIRD_PARTY_SITE = "Marketplace or third-party site, not the brand's own website";
 
 /** Finite, sequential browser analysis. Only the root site's explicit brand links permit another origin. */
 export class DtcSiteAnalyzer {
@@ -25,6 +28,10 @@ export class DtcSiteAnalyzer {
       archiveKeys: [],
       reasons: [],
     };
+    if (isThirdPartyUrl(url)) {
+      // A marketplace Store or retailer page is not the brand's own website; nothing is read or applied.
+      return { ...result, state: "needs-review", reasons: [THIRD_PARTY_SITE] };
+    }
     const read: AnalysisRead = { pages: this.recorded(result), limits: this.limits, signal };
     try {
       await this.discover(SiteUrlSchema.parse(url), read, result);

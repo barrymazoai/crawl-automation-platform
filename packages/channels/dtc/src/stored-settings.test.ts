@@ -71,3 +71,18 @@ it("preserves configured single-brand source semantics when a new catalog is add
     adapter.forBrandSource(setting("Beta").brands[0]?.catalogUrl ?? "").brandSources,
   ).toMatchObject([{ brand: "Beta" }]);
 });
+it("a stored site on Amazon is not loaded, so DTC claims no Amazon address (KAN-301)", () => {
+  const store =
+    "https://www.amazon.com/stores/GoodNatured/page/859E5097-30FA-433E-B58D-2F38FE23D7D6";
+  const sites = storedDtcSites(
+    [],
+    [
+      { siteKey: "www.amazon.com", platform: "custom", kind: "single-brand", catalogUrl: store },
+      setting("Alpha"),
+    ],
+  );
+  expect(sites.map((site) => site.siteKey)).toEqual(["shop.example"]);
+  const adapter = createDtcAdapter(sites);
+  expect(() => adapter.productAddress("https://www.amazon.com/dp/B000000000")).toThrow();
+  expect(() => adapter.forBrandSource(store)).toThrow();
+});

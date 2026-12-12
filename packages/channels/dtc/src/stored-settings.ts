@@ -1,8 +1,13 @@
 import { DtcSiteSettingsSchema } from "./settings.js";
 import { dtcSitePolicy, type DtcSitePolicy } from "./site-policy.js";
 import { analysisErrors } from "./analysis/errors.js";
+import { isThirdPartyUrl } from "./third-party-hosts.js";
 
-/** Merge independently verified brand sources by their own domain, preserving configured sites. */
+/**
+ * Merge independently verified brand sources by their own domain, preserving configured sites. A stored site on a
+ * marketplace or other third-party host is not loaded: DTC never owns those addresses, and that source's own scans
+ * are rejected as outside every DTC site.
+ */
 export function storedDtcSites(
   configured: readonly DtcSitePolicy[],
   rows: readonly unknown[],
@@ -13,6 +18,9 @@ export function storedDtcSites(
     const site = dtcSitePolicy(
       setting.kind === "multi-brand" ? setting : { ...setting, kind: "single-brand" },
     );
+    if (site.origins.some(isThirdPartyUrl)) {
+      continue;
+    }
     const previous = sites.get(site.siteKey);
     if (!previous) {
       sites.set(site.siteKey, site);

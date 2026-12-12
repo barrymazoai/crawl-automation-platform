@@ -1,16 +1,15 @@
 import { SiteUrlSchema } from "@crawl-automation/v3-contracts";
 import { dtcDocument } from "../product.js";
+import { isThirdPartyHost } from "../third-party-hosts.js";
 import type { AnalysisPage } from "./pages.js";
 
-const excluded =
-  /(^|\.)(amazon\.[a-z.]+|amzn\.to|target\.com|walmart\.com|iherb\.com|gnc\.com|swansonvitamins\.com|ebay\.[a-z.]+|costco\.com|facebook\.com|instagram\.com|twitter\.com|x\.com|youtube\.com|tiktok\.com|linkedin\.com|pinterest\.com|paypal\.com|stripe\.com|klarna\.com|affirm\.com|afterpay\.com|trustpilot\.com|yotpo\.com|google\.[a-z.]+|doubleclick\.net)$/i;
 const brandHeading =
   /^(?:our |the |all |family of |our family of |explore (?:our )?)?brands(?: we own)?$/i;
 export function safeLink(href: string, base: string): string | null {
   try {
     const url = new URL(href, base);
     url.hash = "";
-    return SiteUrlSchema.safeParse(url.href).success && !excluded.test(url.hostname)
+    return SiteUrlSchema.safeParse(url.href).success && !isThirdPartyHost(url.hostname)
       ? url.href
       : null;
   } catch {

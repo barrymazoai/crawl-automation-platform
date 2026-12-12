@@ -239,3 +239,12 @@ it("JSON-LD static whole catalog uses product brand fields and observed paginati
     },
   ]);
 });
+it("an Amazon Store page is not a brand website: nothing is read and no brand is found (KAN-301)", async () => {
+  const { analyze, read } = setup(new Map());
+  const result = await analyze(
+    "https://www.amazon.com/stores/GoodNatured/page/859E5097-30FA-433E-B58D-2F38FE23D7D6",
+  );
+  expect(result).toMatchObject({ state: "needs-review", brands: [], archiveKeys: [] });
+  expect(result.reasons).toEqual(["Marketplace or third-party site, not the brand's own website"]);
+  expect(read).not.toHaveBeenCalled();
+});
