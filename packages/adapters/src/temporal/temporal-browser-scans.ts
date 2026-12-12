@@ -11,6 +11,7 @@ const BrowserBrandScanSchema = z.object({
   complete: z.boolean(),
   soldHere: z.boolean(),
   archiveKeys: z.array(z.string()),
+  code: z.string().optional(),
   cooldownRequested: z.boolean().optional(),
 });
 

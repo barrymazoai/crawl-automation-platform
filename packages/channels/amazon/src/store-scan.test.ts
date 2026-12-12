@@ -141,6 +141,74 @@ describe("Amazon Store navigation scan", () => {
     expect(setup.pages.read).toHaveBeenCalledOnce();
   });
 
+  describe("a page answered with Amazon's human verification (2026-12-12)", () => {
+    const verification = () =>
+      drawPage({
+        url: "https://www.amazon.com/checkpoint/continue?token=t",
+        html: "<html><body>Click the button below to continue shopping</body></html>",
+      });
+    const home = () => drawPage({ html: storeHtml([asinOne], [storeHome, storeShop]) });
+    const shop = () => drawPage({ url: storeShop, html: storeHtml([asinTwo], [storeHome]) });
+
+    function scannerOf(answers: Record<string, StoreDraw[]>) {
+      const setup = scannerFor(new Map());
+      setup.pages.read.mockImplementation(async (url: string) => {
+        const next = answers[url]?.shift();
+        if (!next) {
+          throw new Error(`Unexpected read: ${url}`);
+        }
+        return next;
+      });
+      return setup;
+    }
+
+    it("reads the page once more and keeps the verification answer as evidence", async () => {
+      const setup = scannerOf({ [storeHome]: [home()], [storeShop]: [verification(), shop()] });
+      const result = await setup.scanner.scan(request, signal());
+      expect(setup.pages.read.mock.calls.map(([url]) => url)).toEqual([
+        storeHome,
+        storeShop,
+        storeShop,
+      ]);
+      expect(
+        result.pages.flatMap((page) => page.products.map((product) => product.listingId)),
+      ).toEqual([asinOne, asinTwo]);
+      expect(result.complete).toBe(true);
+      expect(result.archiveKeys).toHaveLength(3);
+      expect(result.archiveKeys[2]).toMatch(/-again\.json$/);
+      expect(result).not.toHaveProperty("code");
+    });
+
+    it("never asks a third time: the other pages' products stay, the scan is partial", async () => {
+      const setup = scannerOf({
+        [storeHome]: [home()],
+        [storeShop]: [verification(), verification()],
+      });
+      const result = await setup.scanner.scan(request, signal());
+      expect(setup.pages.read).toHaveBeenCalledTimes(3);
+      expect(
+        result.pages.flatMap((page) => page.products.map(({ listingId }) => listingId)),
+      ).toEqual([asinOne]);
+      expect(result).toMatchObject({
+        complete: false,
+        soldHere: true,
+        code: "BRAND_SCAN.ACCESS_CHALLENGE",
+        blocked: [storeShop],
+      });
+      // The same scan replays its archives; it opens no page again.
+      await setup.scanner.scan(request, signal());
+      expect(setup.pages.read).toHaveBeenCalledTimes(3);
+    });
+
+    it("asks a person when the Store's first page stays behind verification", async () => {
+      const setup = scannerOf({ [storeHome]: [verification(), verification()] });
+      await expect(setup.scanner.scan(request, signal())).rejects.toMatchObject({
+        code: "BRAND_SCAN.ACCESS_CHALLENGE",
+      });
+      expect(setup.pages.read).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it("starts no page for an already cancelled scan", async () => {
     const setup = scannerFor(new Map());
     await expect(setup.scanner.scan(request, AbortSignal.abort())).rejects.toMatchObject({

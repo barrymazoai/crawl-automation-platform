@@ -18,9 +18,11 @@ export class AmazonStoreArchive {
   readonly key: string;
   constructor(
     private readonly publication: RetainedPublication,
-    private readonly target: { scanId: string; url: string },
+    private readonly target: { scanId: string; url: string; again?: boolean },
   ) {
-    this.key = `v3/brand-scans/${target.scanId}/store-${sha256(Buffer.from(target.url))}.json`;
+    // The one repeat after a verification answer is its own observation; the verification page stays retained.
+    const repeat = target.again ? "-again" : "";
+    this.key = `v3/brand-scans/${target.scanId}/store-${sha256(Buffer.from(target.url))}${repeat}.json`;
   }
 
   async inspect(signal: AbortSignal): Promise<StoreDraw | null> {

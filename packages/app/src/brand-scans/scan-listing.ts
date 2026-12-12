@@ -116,6 +116,7 @@ function browserListing(found: BrowserBrandScan): BrandListing {
     credits: 0,
     full: found.complete,
     soldHere: found.soldHere,
+    ...(found.code ? { code: found.code } : {}),
   };
 }
 

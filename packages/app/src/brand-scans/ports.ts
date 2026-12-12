@@ -59,6 +59,8 @@ export interface BrowserBrandScan {
   /** False only when the scanner has verified that the brand is not sold here. */
   soldHere: boolean;
   archiveKeys: string[];
+  /** Why a usable list is partial, e.g. a sub-page still behind human verification. */
+  code?: string;
   /** Hold the channel permit for its configured cool-down before another scan starts. */
   cooldownRequested?: boolean;
 }
