@@ -168,6 +168,23 @@ describe("amazon.fr brand search (KAN-301, 2026-11-27)", () => {
       ["B07ZQ1L3YG", "no-price"],
     ]);
   });
+
+  // Owner 2026-12-16: a French brand scan reads four pages (96 products), not two.
+  it("reads on past page 2 and stops capped at page 4 while amazon.fr links a fifth", () => {
+    const source = amazonBrandSearch("Nutergia", "431078", AMAZON_FR);
+    const at = (current: number) =>
+      reader.parsePage({
+        body: page
+          .replace('s-pagination-selected">1<', `s-pagination-selected">${current}<`)
+          .replace("page=2&amp;", `page=${current + 1}&amp;`)
+          .replace("ref=sr_pg_2", `ref=sr_pg_${current + 1}`),
+        url: reader.pageUrl(source, current),
+        page: current,
+      });
+    expect(at(2)).toMatchObject({ nextPage: 3, capped: false });
+    expect(at(3)).toMatchObject({ nextPage: 4, capped: false });
+    expect(at(4)).toMatchObject({ nextPage: null, capped: true });
+  });
 });
 
 describe("an unpriced search card (owner 2026-11-27: no price, not collected)", () => {

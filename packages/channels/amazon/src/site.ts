@@ -238,7 +238,9 @@ export const AMAZON_FR: AmazonSite = {
   parserVersion: "amazon-fr-rendered/1",
   imageSize: 2560,
   scanSort: "exact-aware-popularity-rank",
-  scanPages: 2,
+  // Owner 2026-12-16 (France demo, 2027-01-17): four pages (96 products) so a large French brand is mostly covered;
+  // 31 brands stopped at two pages stated 3,082 results for the 1,488 kept.
+  scanPages: 4,
   scanProducts: 50,
   supplementNode: "212045031",
   searchAlias: "hpc",
