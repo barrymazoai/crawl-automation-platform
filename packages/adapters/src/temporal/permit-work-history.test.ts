@@ -134,9 +134,46 @@ describe("reservation outcomes (owner 2026-10-09)", () => {
     expect(permitWorkScheduled([reserve, outcome, enrich, timedOutUnstarted, closed], owner)).toBe(
       false,
     );
-    expect(permitWorkScheduled([reserve, outcome, enrich, started, closed], owner)).toBe(true);
+    // KAN-301: a started gated Activity is left to its stop journal (the caller settles only without a stop row).
+    expect(permitWorkScheduled([reserve, outcome, enrich, started, closed], owner)).toBe(false);
     // While the run is open, scheduled work still counts.
     expect(permitWorkScheduled([reserve, outcome, enrich, timedOutUnstarted], owner)).toBe(true);
+  });
+
+  it("KAN-301: the 12-13 captureProduct that failed before arming its journal is no work", () => {
+    const leaked = { ...owner, permitId: "permit-01a27134-4476-7aa1-ab2d-6407278e8500-0" };
+    const event = (eventId: string, attributes: Record<string, unknown>) =>
+      HistoryEvent.fromObject({ eventId, ...attributes });
+    const history = [
+      event("9", scheduled("1", "reserveResources", leaked)),
+      event("10", { activityTaskStartedEventAttributes: { scheduledEventId: "9" } }),
+      event("11", { activityTaskCompletedEventAttributes: { scheduledEventId: "9" } }),
+      event("15", scheduled(leaked.permitId, "captureProduct")),
+      event("16", { activityTaskStartedEventAttributes: { scheduledEventId: "15" } }),
+      event("17", { activityTaskFailedEventAttributes: { scheduledEventId: "15" } }),
+      event("21", scheduled("3", "releaseResources", leaked)),
+      event("22", { activityTaskStartedEventAttributes: { scheduledEventId: "21" } }),
+      event("29", scheduled("4", "stopResourceExecution", { ...leaked, cleanupFailure: null })),
+      event("30", { activityTaskStartedEventAttributes: { scheduledEventId: "29" } }),
+      // The Review step after the gate ended does not hold this permit.
+      event("365", scheduled("35", "reviewProduct")),
+      event("366", { activityTaskStartedEventAttributes: { scheduledEventId: "365" } }),
+      event("371", { workflowExecutionCompletedEventAttributes: {} }),
+    ];
+    expect(permitWorkScheduled(history, leaked)).toBe(false);
+    // Another Activity started inside the gate (before the release) has no journal of its own: it counts.
+    const inside = [
+      ...history.slice(0, 6),
+      event("18", scheduled("2", "helperActivity")),
+      event("19", { activityTaskStartedEventAttributes: { scheduledEventId: "18" } }),
+      ...history.slice(6),
+    ];
+    expect(permitWorkScheduled(inside, leaked)).toBe(true);
+    // Without this permit's release or stop, every started Activity after the reservation counts.
+    const unsettled = history.filter(
+      (item) => !["21", "22", "29", "30"].includes(String(item.eventId)),
+    );
+    expect(permitWorkScheduled(unsettled, leaked)).toBe(true);
   });
 
   it("uses the last failed reservation even if an earlier poll completed", () => {

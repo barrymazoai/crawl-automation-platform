@@ -13,6 +13,9 @@ type HistoryEvent = temporal.api.history.v1.IHistoryEvent;
  * After a completed reservation, any Activity with the permit id or a type other than release/stop counts as work; once
  * the run has closed, only such an Activity a worker started counts.
  * Unknown history without a matching reservation still counts as work; unfinished open histories keep the old rules.
+ * KAN-301 2026-12-18: in a closed run, the gated Activity itself (its id is the permit id) is left to the stop journal,
+ * which the worker writes before that Activity does anything; the caller settles the permit only while no stop row
+ * exists. Only Activities scheduled before this permit's release or stop count: later ones belong to later steps.
  */
 export function permitWorkScheduled(events: HistoryEvent[], owner: PermitOwner): boolean {
   const reservation = events.findLastIndex((event) => {
@@ -35,11 +38,21 @@ export function permitWorkScheduled(events: HistoryEvent[], owner: PermitOwner):
     // enrichment scheduled while the label model worker was stuck never started, held its permit with no execution
     // and no stop row, and stayed held after its run had ended.
     const closed = after.some(workflowClosed);
-    return (
-      Boolean(following[outcome]?.activityTaskCompletedEventAttributes) &&
-      after.some(
-        (event) => workScheduled(event, owner.permitId) && (!closed || workStarted(event, after)),
-      )
+    if (!following[outcome]?.activityTaskCompletedEventAttributes) {
+      return false;
+    }
+    if (!closed) {
+      return after.some((event) => workScheduled(event, owner.permitId));
+    }
+    // KAN-301 2026-12-13: captureProduct started, failed on a database statement timeout while arming its stop
+    // journal, and its ScraperAPI permit stayed held: no stop row, no execution, no request sent.
+    const settling = after.findIndex((event) => settles(event, owner.permitId));
+    const gated = settling < 0 ? after : after.slice(0, settling);
+    return gated.some(
+      (event) =>
+        workScheduled(event, owner.permitId) &&
+        !journaled(event, owner.permitId) &&
+        workStarted(event, after),
     );
   }
   return (
@@ -73,6 +86,24 @@ function workScheduled(event: HistoryEvent, permitId: string): boolean {
   return Boolean(
     scheduled &&
     (scheduled.activityId === permitId || !AFTER_RESERVE.has(scheduled.activityType?.name ?? "")),
+  );
+}
+
+/** The gated Activity: the worker arms this permit's stop journal before it runs anything. */
+function journaled(event: HistoryEvent, permitId: string): boolean {
+  const scheduled = event.activityTaskScheduledEventAttributes;
+  return (
+    scheduled?.activityId === permitId && !AFTER_RESERVE.has(scheduled.activityType?.name ?? "")
+  );
+}
+
+/** This permit's own release or stop: the gate has ended its work by then. */
+function settles(event: HistoryEvent, permitId: string): boolean {
+  const scheduled = event.activityTaskScheduledEventAttributes;
+  return Boolean(
+    scheduled &&
+    AFTER_RESERVE.has(scheduled.activityType?.name ?? "") &&
+    reservedPermit(scheduled) === permitId,
   );
 }
 

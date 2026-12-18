@@ -87,7 +87,8 @@ export class StopVerification {
   /**
    * Owner 2026-10-07: a permit granted to a workflow that closed before its gated work was scheduled holds nothing
    * (e.g. cancelled by a deploy right after the reservation). Temporal history is the proof; any execution or begun
-   * activity keeps the normal executor rules.
+   * activity keeps the normal executor rules. KAN-301 (2026-12-18): a started gated Activity whose stop journal was
+   * never armed did not begin either; settleUnstarted writes only while no stop row exists, under the permit lock.
    */
   private async unstarted(permit: HeldPermit): Promise<boolean> {
     const { workflows, journal } = this.deps;
