@@ -16,7 +16,7 @@ const PACK = "(?:jar|container|bottle|bag|box|tub|canister|pail|kg|lbs?|pounds?|
 const BASIS = `(?:(?!\\b${PACK}\\b)[^:;*†|]){0,30}?(?:\\b|(?<=\\d))${UNIT}\\b[^:;*†|]{0,60}?`;
 /** What may follow the basis: punctuation, a "Min." column header, or (after a colon) a French translation. */
 const END =
-  "\\s*(?:unless\\s+otherwise\\s+specified)?\\s*(?:[.:*†]*(?:\\s*min\\.?)?|:\\s*\\/.*)\\s*$";
+  "\\s*(?:unless\\s+otherwise\\s+(?:specified|stated))?\\s*(?:[.:*†]*(?:\\s*min\\.?)?|:\\s*\\/.*)\\s*$";
 
 /** A line naming the basis of the amounts, group 1 being the basis as printed. */
 const PER_BASIS: readonly RegExp[] = [
