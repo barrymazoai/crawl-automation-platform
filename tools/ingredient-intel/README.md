@@ -9,7 +9,7 @@ first phase: `docs/spark/2026-10-26-ingredient-intel-p1-plan.md`.
 Smart's ingest procedures (SUPPLYSMAR-463). Supply Smart is read and written through its API with the service
 key product sync uses; no database connection.
 
-## One job, four steps (`src/sync.mjs`)
+## One job, five steps (`src/sync.mjs`)
 
 1. **Trials**: the ClinicalTrials.gov collector (`tools/clinical-trials`), unchanged and in its own process: an
    incremental collect, then a delivery. The owner wants trials refreshed together with the branded ingredients.
@@ -38,6 +38,16 @@ key product sync uses; no database connection.
    Every batch goes as a dry run first; the real batches go only when all pass with the expected counts, and
    the links are read back afterwards.
 
+5. **Papers** (`--papers-key-file`, `src/papers.mjs`; owner 2026-12-29, KAN-341): new human studies of the branded
+   ingredients from OpenAlex, which also covers small journals PubMed lacks. Every name is searched in the titles and
+   abstracts of the last 180 days (small journals arrive late; `state/papers.json` remembers what was decided). What Supply
+   Smart holds is left out, and so are animal studies, reviews, theses and retracted papers. The model reads the rest, at
+   most `--max-paper-calls` calls of 6 papers per run (default 10; the rest waits), and copies the sentences it relied on; a sentence that is not in the
+   text, or an answer Supply Smart would count wrongly, makes the paper "unsure".
+   **Nothing is pushed**: the papers wait in `state/papers-review.jsonl` for a person and the card lists the new ones.
+   A name that brings over 40 new papers in one run is left out and named on the card: fix its rule in
+   `src/paper-rules.mjs`. Papers that name the brand only in their body are not found.
+
 The model and effort have no defaults (owner rule: never the machine's Codex default). The crontab line passes
 them, `gpt-5.6-luna` / `medium` (owner 2026-10-26: simple judgements on Luna, Server 一's current version).
 A failed step is reported and does not stop the others.
@@ -50,6 +60,7 @@ A failed step is reported and does not stop the others.
 | `state/verdicts.jsonl` | one judgement per spelling (key: lower case, letters and digits only), with who decided and when |
 | `state/map.json` | ingredient id → external keys, as last reported |
 | `state/seen-names.json.gz` | ingredient ids whose spellings are settled; a name with a spelling still waiting is retried next run |
+| `state/papers.json`, `state/papers-review.jsonl` | the papers already decided, and the ones for a person (`waiting`, `accepted`, `rejected`) |
 | `runs/<id>/` | `run.log`, `report.json`, `changes/`, `review.jsonl`, `aliases_added.jsonl` |
 | `last-sync.json`, `last-full-sync.json` | the last run, and the last full scheduled one (for the overdue check) |
 
@@ -81,6 +92,15 @@ node src/sync.mjs --data-dir ~/ingredient-intel-data \
 
 node src/check-sync.mjs --data-dir ~/ingredient-intel-data --webhook-file ~/apps/regulatory-private/feishu.webhook
 
+# The papers step alone (no push, not counted by the overdue check)
+node src/sync.mjs --only-papers --data-dir ~/ingredient-intel-data --supply-smart-env … --papers-key-file ~/apps/ingredient-intel-private/openalex.key \
+  --luna-model gpt-5.6-luna --luna-effort medium
+
+# The papers waiting for a person; accepted ones become a file for Supply Smart's
+# packages/product-db/scripts/add-reviewed-studies.ts (dry run, then --apply)
+node src/review-papers.mjs --data-dir ~/ingredient-intel-data
+node src/review-papers.mjs --data-dir ~/ingredient-intel-data --accept 'ING002|W123' --reject 'ING009|W456' --out ~/papers-accepted.json
+
 # A reviewed alias (kept in aliases_manual with the reason; the next sync links its names)
 node src/add-alias.mjs --data-dir ~/ingredient-intel-data --id ING174 --alias "Nu–Mag" --reason "<what was checked>"
 ```
@@ -88,7 +108,7 @@ node src/add-alias.mjs --data-dir ~/ingredient-intel-data --id ING174 --alias "N
 The crontab on Server 一 (`~/apps/ingredient-intel`; installed 2026-10-26, `--push` added the same day after the owner checked the first push):
 
 ```
-0 19 * * 2,5 cd $HOME/apps/<clone>/tools/ingredient-intel && PATH=$HOME/.local/bin:/usr/bin:/bin node src/sync.mjs --data-dir $HOME/ingredient-intel-data --supply-smart-env … --trials-data-dir $HOME/clinical-trials-data --luna-model gpt-5.6-luna --luna-effort medium --push --webhook-file $HOME/apps/regulatory-private/feishu.webhook >> $HOME/ingredient-intel-data/logs/cron.log 2>&1
+0 19 * * 2,5 cd $HOME/apps/<clone>/tools/ingredient-intel && PATH=$HOME/.local/bin:/usr/bin:/bin node src/sync.mjs --data-dir $HOME/ingredient-intel-data --supply-smart-env … --trials-data-dir $HOME/clinical-trials-data --luna-model gpt-5.6-luna --luna-effort medium --papers-key-file $HOME/apps/ingredient-intel-private/openalex.key --push --webhook-file $HOME/apps/regulatory-private/feishu.webhook >> $HOME/ingredient-intel-data/logs/cron.log 2>&1
 0 12 * * * cd $HOME/apps/<clone>/tools/ingredient-intel && PATH=$HOME/.local/bin:/usr/bin:/bin node src/check-sync.mjs --data-dir $HOME/ingredient-intel-data --webhook-file $HOME/apps/regulatory-private/feishu.webhook >> $HOME/ingredient-intel-data/logs/check.log 2>&1
 ```
 

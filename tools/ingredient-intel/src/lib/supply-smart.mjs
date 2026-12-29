@@ -52,6 +52,10 @@ export async function supplySmartFromEnvFile(file, { log, requestsPerMinute = 12
     async brandedIngredients() {
       return (await call('brandedIngredient/list')).data;
     },
+    /** The papers Supply Smart holds for one branded ingredient (its id, not the external key): [{ paper: { pmid, doi, title }, … }] */
+    async studies(id) {
+      return (await call('brandedIngredient/studies', { id })).data;
+    },
     /** Every ingredient name: [{ id, name, createdAt }] (≈212k rows, ≈56 MB, one call) */
     async ingredientNames() {
       return (await call('ingredient/listAll')).data;
