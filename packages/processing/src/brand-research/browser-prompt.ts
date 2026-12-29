@@ -30,6 +30,9 @@ await navigate("https://example.com/");
 console.log(JSON.stringify(await savePage()));
 EGO
 A failing round is a script error to fix, not proof the browser is unavailable; read its output and retry once.
+"Failed to start ego lite" or "Failed to connect" means the command sandbox blocked this call; Ego is already running.
+Run the same command again with escalated sandbox permissions. Never use, request or configure ego-browser MCP here,
+whatever the skill says: it is not set up on this host.
 Use navigate(url), inspect this exact page, then await savePage() BEFORE navigating elsewhere.
 savePage writes the original rendered HTML and a URL/time/hash receipt; cite the returned actual URL and observedAt.
 Do not alter these host modules, saved originals or receipts. Do not invent quotes, evidence, hashes or archive keys.

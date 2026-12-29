@@ -29,6 +29,7 @@ describe("brand task prompts", () => {
       "holding",
       "owner's own site",
       "Do not create pages",
+      "again with escalated sandbox permissions",
       "Stop immediately on user ownership",
     ]) {
       expect(prompt).toContain(text);
