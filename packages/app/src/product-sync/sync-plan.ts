@@ -18,6 +18,7 @@ interface PlanInput {
   runId: string;
   ledger: SyncRecord[];
   matches: BrandCompanyMatch[];
+  petFlag?: boolean | undefined;
 }
 
 /**
@@ -35,6 +36,7 @@ export function planSync(input: PlanInput, tally: SyncTally): PlannedSync[] {
       prior: ledger.get(syncKeyString(syncKeyOf(product))),
       match: product.brandId ? matches.get(product.brandId) : undefined,
       runId: input.runId,
+      petFlag: input.petFlag,
       tally,
     });
     if (entry && seen.has(entry.item.clientRef)) {
@@ -52,6 +54,7 @@ function planOne(at: {
   prior: SyncRecord | undefined;
   match: BrandCompanyMatch | undefined;
   runId: string;
+  petFlag: boolean | undefined;
   tally: SyncTally;
 }): PlannedSync | null {
   const company = eligibleCompany(at);
@@ -61,7 +64,7 @@ function planOne(at: {
   const { product, prior, tally } = at;
   const key = syncKeyOf(product);
   try {
-    const options = { ...company, runId: at.runId };
+    const options = { ...company, runId: at.runId, ...(at.petFlag ? { petFlag: true } : {}) };
     const item = marketplaceItem(product, options);
     const label = marketplaceLabel(product, options);
     const hash = canonicalHash({ item, label });

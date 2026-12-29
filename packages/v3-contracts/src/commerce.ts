@@ -18,4 +18,6 @@ export const CommerceEvidenceSchema=z.strictObject({
   dateFirstAvailable:AmazonListingDateSchema.nullable().optional(),
   // Root Best Sellers Rank (KAN-226); absent in captures before 2026-10-27, null when the page shows none.
   salesRank:AmazonSalesRankSchema.nullable().optional(),
+  // The store's top-level category ("Pet Supplies"); absent in captures before 2026-12-29 or when the page names none.
+  department:z.string().min(1).max(200).optional(),
 });

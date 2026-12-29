@@ -1,5 +1,5 @@
 import {
-  isUsOnlyFormats,
+  isUsMarketFormats,
   keywordPolicyFormats,
   type KeywordPolicy,
   type LabelFormatId,
@@ -159,7 +159,7 @@ export function marketAmountPositions(
 
 /** The rules of the market whose label formats these are; US when absent or US-only. */
 export function marketRules(formats: readonly LabelFormatId[] | undefined): MarketLabelRules {
-  if (isUsOnlyFormats(formats)) {
+  if (isUsMarketFormats(formats)) {
     return US_RULES;
   }
   return formats?.includes("fr-food-supplement/1") ? FRANCE_RULES : INDIA_RULES;

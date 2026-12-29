@@ -1,12 +1,8 @@
 import type { ChannelRegistry } from "@crawl-automation/channels-core";
 import { LabelPlanInputSchema } from "@crawl-automation/processing";
 import { sha256 } from "@crawl-automation/platform";
-import type { ChannelPlanInput, ResourceGate } from "@crawl-automation/v3-contracts";
-import {
-  LabelWorkflowInputSchema,
-  type LabelWorkflowInput,
-  type ProductPipelineInput,
-} from "@crawl-automation/workflows";
+import type { ResourceGate } from "@crawl-automation/v3-contracts";
+import { LabelWorkflowInputSchema, type LabelWorkflowInput } from "@crawl-automation/workflows";
 import { appErrors } from "../errors.js";
 import type { HandoffRequest, LabelSettings, SharedLabelSettings } from "./label-handoffs.js";
 import type { EvidencePublisher, ExecutionRegistry, PlanReader } from "./ports.js";
@@ -41,7 +37,7 @@ export class LabelTasks {
       });
     }
     const task = LabelWorkflowInputSchema.parse({
-      input: this.labelTask(pipeline, sourcePlan),
+      input: this.labelTask(request),
       queues: shared.queues,
       ...(shared.resources ? { resources: labelGates(shared.resources) } : {}),
     });
@@ -56,14 +52,16 @@ export class LabelTasks {
     return task;
   }
 
-  private labelTask(pipeline: ProductPipelineInput, sourcePlan: ChannelPlanInput) {
+  private labelTask({ pipeline, sourcePlan, labelFormats: ownFormats }: HandoffRequest) {
     const { text, visionConfigFingerprint, evidencePolicy } = this.deps.settings;
     // Legacy /5 drops page preparation after a complete image. Packaging needs that document.
     const policy =
       sourcePlan.sourcePolicy || evidencePolicy === "label-image-first/5"
         ? "label-image-first/7"
         : evidencePolicy;
-    const { corePolicy, labelFormats } = this.deps.registry.get(pipeline.channel).planning ?? {};
+    const planning = this.deps.registry.get(pipeline.channel).planning;
+    const corePolicy = planning?.corePolicy;
+    const labelFormats = ownFormats ?? planning?.labelFormats;
     const identity = Buffer.from(JSON.stringify([pipeline.operationId, sourcePlan.operationId]));
     return LabelPlanInputSchema.parse({
       operationId: `label-${sha256(identity)}`,

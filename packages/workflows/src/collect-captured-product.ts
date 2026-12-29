@@ -92,7 +92,7 @@ async function extractFormula(
       outcome
     );
   }
-  const result = await streamLabel({ input, pipeline, sourcePlan, manifest: outcome.manifest });
+  const result = await streamLabel({ input, pipeline, ...captured, manifest: outcome.manifest });
   const outside =
     notSupplement(input, captured, result) ?? (await dtcReviewScope(input, sourcePlan, result));
   return withEnrichmentSource(outside ?? result, sourcePlan);

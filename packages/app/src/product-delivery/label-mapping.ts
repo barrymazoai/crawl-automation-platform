@@ -72,7 +72,10 @@ export const LABEL_CONFIDENCE = 100;
  */
 export const LABEL_SUBMISSION = "confidence-1";
 
-/** The item's listing fields; batch-only fields (its ref, domain, listing date, cross-market verdict) never travel. */
+/**
+ * The item's listing fields; batch-only fields (its ref, domain, listing date, cross-market verdict, pet flag) never
+ * travel.
+ */
 function itemListing(item: DeliveryItem) {
   const {
     clientRef: _clientRef,
@@ -80,6 +83,7 @@ function itemListing(item: DeliveryItem) {
     listedAt: _date,
     listedAtSource: _source,
     crossMarket: _crossMarket,
+    isPet: _isPet,
     ...rest
   } = item;
   return rest;

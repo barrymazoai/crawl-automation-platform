@@ -54,6 +54,8 @@ export interface DeliveryItem extends DeliveryListing, ProductListingDateFields 
   clientRef: string;
   /** KAN-243: the cross-market verdict; on the observation batch item only, never in a label request. */
   crossMarket?: CrossMarketField;
+  /** A product for animals (owner 2026-12-29); on the observation batch item only, never in a label request. */
+  isPet?: true;
   domain: string;
   capturedAt: string;
   images: DeliveryImage[];

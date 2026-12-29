@@ -72,6 +72,8 @@ export interface MarketplaceMappingOptions {
   /** Supply Smart batch ID, independent of product.runId. Labels intentionally stay run-independent. */
   runId: string;
   companyId?: string;
+  /** Send `isPet`: only once the receiving Supply Smart stores it (`productSync.petFlag`). */
+  petFlag?: boolean;
 }
 export interface MarketplaceCursor {
   listingId: string;

@@ -4,6 +4,7 @@ import {
   ChannelLabelInputSchema,
   ChannelSavedLabelWorkflowInputSchema,
   type ChannelPlanInput,
+  type LabelFormatId,
   type ResourceGate,
 } from "@crawl-automation/v3-contracts";
 import type { LabelWorkflowInput, ProductPipelineInput } from "@crawl-automation/workflows";
@@ -42,6 +43,8 @@ export interface LabelHandoffDeps {
 export interface HandoffRequest {
   pipeline: ProductPipelineInput;
   sourcePlan: ChannelPlanInput;
+  /** The product's own label formats, when not its channel's (read by `LabelTasks`). */
+  labelFormats?: LabelFormatId[] | undefined;
   execution: ExecutionRef;
 }
 

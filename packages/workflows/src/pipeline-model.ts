@@ -3,6 +3,7 @@ import {
   ChannelPlanInputSchema,
   ExecutionIdSchema,
   FileAcquireInputSchema,
+  LabelFormatIdSchema,
   ResourceGateSchema,
   ReviewCodeSchema,
   ReviewSchema,
@@ -86,6 +87,8 @@ export const DiscoveredVariantsRequestSchema = z.strictObject({
 });
 export type DiscoveredVariantsRequest = z.infer<typeof DiscoveredVariantsRequestSchema>;
 
+const LabelFormatsSchema = z.array(LabelFormatIdSchema).min(1).max(8);
+
 export const CaptureResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("captured"),
@@ -99,6 +102,8 @@ export const CaptureResultSchema = z.discriminatedUnion("status", [
     discovered: DiscoveredVariantsSchema.optional(),
     /** The store's breadcrumb when it files the product outside supplements (absent in earlier histories). */
     nonSupplement: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
+    /** The product's own label formats, a pet supplement's (absent in earlier histories and for other products). */
+    labelFormats: LabelFormatsSchema.optional(),
   }),
   z.strictObject({
     status: z.literal("captured-family"),
@@ -160,6 +165,7 @@ export const SiblingReuseResultSchema = z.discriminatedUnion("status", [
 export const LabelHandoffRequestSchema = z.strictObject({
   pipeline: ProductPipelineInputSchema,
   sourcePlan: ChannelPlanInputSchema,
+  labelFormats: LabelFormatsSchema.optional(),
 });
 export type LabelHandoffRequest = z.infer<typeof LabelHandoffRequestSchema>;
 

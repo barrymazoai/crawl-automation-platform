@@ -11,7 +11,7 @@ import type {
   DiscoveredVariant,
 } from "./capture-request.js";
 import { capturedPage } from "./captured-page.js";
-import { nonSupplementPath } from "../product-scope.js";
+import { inPetDepartment, nonSupplementPath } from "../product-scope.js";
 import type { ProductSourcePlans } from "./source-plans.js";
 import type { CaptureMode } from "../capture.js";
 import { neverCollectResult } from "./never-collect.js";
@@ -66,7 +66,7 @@ export class ProductCapture {
       family: adapter.productFamily?.(parsed) ?? null,
       page: capturedPage(adapter, address, captured),
       ...discoveredVariants(adapter, address, parsed),
-      ...nonSupplement(adapter, parsed.categories),
+      ...categoryScope(adapter, parsed.categories),
     };
   }
 
@@ -154,9 +154,17 @@ function discoveredVariants(
     : {};
 }
 
-function nonSupplement(adapter: ChannelAdapter, categories: string[] | undefined) {
-  const path = nonSupplementPath(categories, adapter.nonSupplementCategories);
-  return path ? { nonSupplement: path } : {};
+/** What the store's category says: outside supplements, or a pet product with its own label formats. */
+function categoryScope(adapter: ChannelAdapter, categories: string[] | undefined) {
+  const pets = inPetDepartment(categories, adapter.petDepartment) ? adapter.petDepartment : null;
+  const path = nonSupplementPath(categories, [
+    ...(adapter.nonSupplementCategories ?? []),
+    ...(pets?.nonSupplementCategories ?? []),
+  ]);
+  return {
+    ...(path ? { nonSupplement: path } : {}),
+    ...(pets ? { labelFormats: [...pets.labelFormats] } : {}),
+  };
 }
 
 function key(address: { listingId: string; variantId: string | null }) {

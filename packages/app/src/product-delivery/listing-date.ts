@@ -78,9 +78,14 @@ export function labelExtras(channel: string, extras: Record<string, unknown>) {
   }
   const { amazonDfa: _dfa, salesEstimate: _estimate, ...original } = extras;
   const commerce = record(original["commerce"]);
-  if (!("dateFirstAvailable" in commerce) && !("salesRank" in commerce)) {
+  if (!["dateFirstAvailable", "salesRank", "department"].some((field) => field in commerce)) {
     return original;
   }
-  const { dateFirstAvailable: _date, salesRank: _rank, ...rest } = commerce;
+  const {
+    dateFirstAvailable: _date,
+    salesRank: _rank,
+    department: _department,
+    ...rest
+  } = commerce;
   return { ...original, commerce: rest };
 }

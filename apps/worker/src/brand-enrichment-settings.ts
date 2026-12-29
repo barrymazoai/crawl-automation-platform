@@ -51,6 +51,11 @@ export const BrandEnrichmentSettingsSchema = BrandEnrichmentWorkflowSettingsSche
         .array(z.enum([...AMAZON_CHANNELS, "gnc", "swanson", "wholefoods", "costco"]))
         .default(["amazon", "gnc", "swanson", "wholefoods", "costco"]),
       batchLimit: z.number().int().min(1).max(200).default(200),
+      /**
+       * Owner 2026-12-29: `isPet` on Amazon pet products. Off until Supply Smart production stores the field: a version
+       * without it ignores the field and keeps the product as one for people.
+       */
+      petFlag: z.boolean().default(false),
       maxBatchesPerChannel: z.number().int().min(1).max(50).default(5),
       /**
        * Owner 2026-10-16: new brands are matched and, if unmatched, get their website run automatically each round.

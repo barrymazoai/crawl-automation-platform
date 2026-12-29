@@ -35,6 +35,8 @@ export interface ProductSyncDeps {
   writers?: Partial<Record<MarketplaceChannel, SyncTarget>>;
   /** KAN-243: a storefront whose labels are copied in another language is sent in English (amazon.de). */
   translation?: Pick<LabelTranslation, "inEnglish">;
+  /** Items say which products are for animals; off until Supply Smart production stores the field. */
+  petFlag?: boolean | undefined;
   now?: () => Date;
 }
 
@@ -80,6 +82,7 @@ export class ProductSyncService {
         runId,
         ledger: await this.deps.ledger.read(page.products.map(syncKeyOf)),
         matches: await this.matchesFor(request.channel, [...new Set(brandIds)], signal),
+        petFlag: this.deps.petFlag,
       },
       tally,
     );

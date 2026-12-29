@@ -7,6 +7,7 @@ import type { DeliveryItem, DeliveryLabel } from "../product-delivery/wire.js";
 import { marketplaceReady } from "./marketplace-ownership.js";
 import { marketplaceAttributes } from "./marketplace-attributes.js";
 import type { MarketplaceMappingOptions, MarketplaceProduct } from "./marketplace-model.js";
+import { petField } from "./pet-flag.js";
 export * from "./marketplace-model.js";
 
 /** One item for ingestObservationBatch; channel belongs to the enclosing partial run. */
@@ -30,6 +31,7 @@ export function marketplaceItem(
   if (!item.brandName && input.brand.trim()) {
     item.brandName = input.brand.trim();
   }
+  Object.assign(item, options.petFlag ? petField(ready) : {});
   return marketplaceAttributes(ready, item);
 }
 

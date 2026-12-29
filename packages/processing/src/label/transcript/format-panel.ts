@@ -60,6 +60,7 @@ export function formatPanel(
       read.rows.push(placed);
     }
   }
+  read.servingSize ??= headingServing([panel.heading ?? "", ...panel.columnHeaders], formats);
   read.rows = marketRules(formats).copyRows(panel, read.rows, formats);
   return read;
 }
@@ -162,6 +163,21 @@ function formatLine(
     read.servingsPerContainer ??= printedValue(servings[1] || values.find(Boolean));
   }
   return !!servings;
+}
+
+/** The serving the panel's heading or a column header names, where the format reads one there. */
+function headingServing(
+  texts: readonly string[],
+  formats: readonly LabelFormatId[],
+): string | null {
+  const rules = formatRules(formats, "servingInHeading");
+  for (const text of texts) {
+    const serving = printedValue(firstMatch(text.replace(/\s+/gu, " ").trim(), rules)?.[1]);
+    if (serving) {
+      return serving;
+    }
+  }
+  return null;
 }
 
 const printedValue = (text: string | undefined) => text?.trim() || null;

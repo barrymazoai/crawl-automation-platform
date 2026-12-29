@@ -182,4 +182,15 @@ export interface ChannelAdapter<Rendered = unknown> {
    * label step would go to Review finishes as "not a supplement" (owner 2026-10-08). Absent: never applied.
    */
   readonly nonSupplementCategories?: readonly string[];
+  /** Owner 2026-12-29: the store's pet department, whose supplements are collected too. Absent: none. */
+  readonly petDepartment?: PetDepartment;
+}
+
+/** Products whose top-level store category is `name` are for animals. */
+export interface PetDepartment {
+  name: string;
+  /** Categories below it that hold no supplements; read like `nonSupplementCategories`, inside this department only. */
+  nonSupplementCategories: readonly string[];
+  /** The label formats its products are read in, in place of the channel's. */
+  labelFormats: readonly LabelFormatId[];
 }

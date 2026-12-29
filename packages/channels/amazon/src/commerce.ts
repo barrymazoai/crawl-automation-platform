@@ -8,6 +8,7 @@ import { salesVolume } from "./commerce-sales.js";
 import { amazonListingDate } from "./listing-date.js";
 import { amazonSalesRank } from "./sales-rank.js";
 import { AMAZON_US, type AmazonSite } from "./site.js";
+import { amazonDepartment } from "./categories.js";
 
 function rating(root: AmazonElement, site: AmazonSite): string | null {
   const section = root.querySelector("#averageCustomerReviews");
@@ -71,5 +72,6 @@ export function amazonCommerce(
     purchaseConditions: purchaseConditions(root, price, site),
     dateFirstAvailable: amazonListingDate(root.ownerDocument, site),
     salesRank: amazonSalesRank(root.ownerDocument, site),
+    ...amazonDepartment(root.ownerDocument),
   };
 }

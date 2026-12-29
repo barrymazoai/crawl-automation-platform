@@ -14,6 +14,7 @@ import {
   type AmazonDocument,
   type AmazonElement,
 } from "./dom.js";
+import { amazonCategories } from "./categories.js";
 import { amazonErrors } from "./errors.js";
 import { amazonFacts, amazonFactsHtml } from "./facts.js";
 import { extractVariationFamily, type AmazonVariationFamily } from "./family.js";
@@ -150,9 +151,6 @@ export function parseAmazonProduct(
     commerce: amazonCommerce(root, evidence.listingId, site),
     variants: evidence.variants.map(({ title: _title, ...address }) => address),
     facts: amazonFacts(evidence.factsCandidates[0]?.html ?? null),
-    categories: [...document.querySelectorAll("#wayfinding-breadcrumbs_feature_div a")]
-      .map((link) => textOf(link))
-      .filter(Boolean)
-      .slice(0, 20),
+    categories: amazonCategories(document),
   };
 }

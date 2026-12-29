@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PET_PRODUCT_FACTS_1 } from "./label-format-pet.js";
 
 /**
  * KAN-243 (owner 2026-11-05): the printed label formats a storefront sells under. A storefront picks which formats its
@@ -21,6 +22,7 @@ export const LabelFormatIdSchema = z.enum([
   "es-food-supplement/1",
   "fr-food-supplement/1",
   "it-food-supplement/1",
+  "pet-product-facts/1",
 ]);
 export type LabelFormatId = z.infer<typeof LabelFormatIdSchema>;
 
@@ -51,6 +53,8 @@ export interface LabelFormat {
    * optional group 2 the servings per pack printed on the same line ("Serv Size - 2.38 g … Servings per pack - 30").
    */
   servingFor: readonly RegExp[];
+  /** The serving as the panel heading or a column header names it ("Active Ingredients per 2 Soft Chews"), group 1. */
+  servingInHeading?: readonly RegExp[];
   /** A name-only line that continues the row above it ("(Magnesium bisglycinate buffered with …)"). */
   continuation?: readonly RegExp[];
   /** Lines saying the amounts below are the raw herbs the product is made from, not its contents. */
@@ -552,7 +556,21 @@ export const LABEL_FORMATS: Readonly<Record<LabelFormatId, LabelFormat>> = {
   "es-food-supplement/1": ES_FOOD_SUPPLEMENT_1,
   "fr-food-supplement/1": FR_FOOD_SUPPLEMENT_1,
   "it-food-supplement/1": IT_FOOD_SUPPLEMENT_1,
+  "pet-product-facts/1": PET_PRODUCT_FACTS_1,
 };
+
+/** The formats a US pet supplement's label is read in: the US panel, and "Product Facts" naming its own serving. */
+export const US_PET_LABEL_FORMATS: readonly LabelFormatId[] = [US_FACTS, "pet-product-facts/1"];
+
+/** Whether only US labels, human or pet, are read: the US label rules apply, never another market's. */
+export function isUsMarketFormats(formats: readonly LabelFormatId[] | undefined): boolean {
+  return labelFormatsOf(formats).every((format) => US_PET_LABEL_FORMATS.includes(format));
+}
+
+/** Whether a pet label's own serving line is read. */
+export function readsPetServing(formats: readonly LabelFormatId[] | undefined): boolean {
+  return formats?.includes("pet-product-facts/1") ?? false;
+}
 
 /** The formats a storefront's labels are read in. A storefront not listed is not read at all. */
 export const MARKETPLACE_LABEL_FORMATS: Readonly<Record<string, readonly LabelFormatId[]>> = {
@@ -614,7 +632,14 @@ export type ColumnRole = { format: LabelFormatId } & (
 
 /** Every rule of one kind across these formats, US rules excluded (they are the parser's own). */
 export function formatRules<
-  K extends "headerCells" | "skip" | "servings" | "servingFor" | "preparedFrom" | "continuation",
+  K extends
+    | "headerCells"
+    | "skip"
+    | "servings"
+    | "servingFor"
+    | "servingInHeading"
+    | "preparedFrom"
+    | "continuation",
 >(formats: readonly LabelFormatId[], kind: K): readonly RegExp[] {
   return formats.filter((id) => id !== US_FACTS).flatMap((id) => LABEL_FORMATS[id][kind] ?? []);
 }

@@ -1,4 +1,4 @@
-import type { ChannelPlanInput } from "@crawl-automation/v3-contracts";
+import type { ChannelPlanInput, LabelFormatId } from "@crawl-automation/v3-contracts";
 import type { NotSupplement } from "@crawl-automation/v3-contracts";
 import type { ChannelId } from "../adapter.js";
 import type { ProductFamily } from "../product-family.js";
@@ -62,6 +62,8 @@ export type ProductCaptureResult =
       discovered?: DiscoveredVariant[];
       /** The store's breadcrumb, when it files the product outside supplements (owner 2026-10-08). */
       nonSupplement?: string[];
+      /** The label formats of the product's department, when not the channel's own (pet supplements). */
+      labelFormats?: LabelFormatId[];
     }
   | {
       /** The revisit showed the listing is unlisted (the reason is recorded); nothing was parsed or planned. */

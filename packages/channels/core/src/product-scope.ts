@@ -1,3 +1,5 @@
+import type { PetDepartment } from "./adapter.js";
+
 /**
  * Owner 2026-10-08: a product the store itself files outside supplements (baby care, beauty, home, equipment) and whose
  * label step would go to Review finishes as "not a supplement" instead. The store's own breadcrumb is the evidence;
@@ -76,6 +78,14 @@ export function nonSupplementPath(
   })
     ? [...categories]
     : null;
+}
+
+/** Whether the store files the product in its pet department (its top-level category). */
+export function inPetDepartment(
+  categories: readonly string[] | undefined,
+  department: PetDepartment | undefined,
+): department is PetDepartment {
+  return !!department && categories?.[0]?.toLowerCase() === department.name.toLowerCase();
 }
 
 /** The breadcrumb from the page's JSON-LD script texts; a block that does not parse is skipped. */

@@ -43,8 +43,12 @@ const EARLIER: StreamSignals = {
 export async function streamLabel(step: LabelStep): Promise<unknown> {
   const shared = patched("shared-label-workflow-v1");
   const request = { pipeline: step.input, sourcePlan: step.sourcePlan };
+  const { labelFormats } = step;
   const handoff = shared
-    ? await step.pipeline.prepareLabelTask(request)
+    ? await step.pipeline.prepareLabelTask({
+        ...request,
+        ...(labelFormats ? { labelFormats } : {}),
+      })
     : await step.pipeline.prepareLabelHandoff(request);
   const signals = shared ? SHARED : EARLIER;
   const labelId = handoff.input.operationId;

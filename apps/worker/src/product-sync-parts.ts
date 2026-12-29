@@ -48,6 +48,7 @@ export function buildProductSyncSweep(
     writer: new SupplySmartObservationWriter(input.rpc),
     writers: targetWriters(parts, { reader, targets, settings: input.settings }),
     translation: labelTranslation(parts),
+    petFlag: input.settings.petFlag,
   });
   return new ProductSyncSweep({
     sync: service,
