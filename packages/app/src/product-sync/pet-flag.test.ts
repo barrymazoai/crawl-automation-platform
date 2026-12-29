@@ -19,7 +19,8 @@ it("marks a pet department's product by the animal its title or description name
 });
 
 it("says false for people's products Amazon files or ranks under Pet Supplies", () => {
-  const keepAway = "<p>Keep out of reach of children and pets.</p>";
+  const keepAway =
+    "<p>Keep out of the reach of children and pets. Keep away from children, pets and heat.</p><p>Safe for kids and pets</p>";
   expect(petField(product("Royal Cat's Claw", keepAway, PETS))).toEqual({ isPet: false });
   expect(petField(product("Peak EPA 1000 mg", null, PETS))).toEqual({ isPet: false });
   expect(petField(product("Omega for Dogs and Humans", null, PETS))).toEqual({ isPet: false });

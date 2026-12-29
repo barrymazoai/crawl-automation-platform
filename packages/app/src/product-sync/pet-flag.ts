@@ -20,16 +20,22 @@ const NOT_ANIMAL = new RegExp(
     "charley[\\W_]*horses?",
     "(?:cat|dog)[\\W_]*fish",
     "cat[\\W_]*eyes?",
-    // "Keep out of reach of children and pets"
-    "(?:free from|no|contains?|without|away from|out of reach of)(?: \\w+){0,4} (?:pets?|dogs?|cats?)",
     "(?:pets?|dogs?|cats?)[\\W_]*(?:hair|dander|friendly)",
     "pet (?:bottles?|jars?|plastic)",
     "\\d+ ?ml pet(?! \\w)",
   ].join("|"),
   "giu",
 );
+/** A sentence that mentions pets on people's products: "Keep out of the reach of children and pets". */
+const WARNING =
+  /\b(?:reach|away from|safe (?:for|around)|friendly|ingest(?:s|ed|ion)?|free (?:from|of)|not (?:\w+ )?(?:for|on)|contains? no|if (?:your|a) (?:pet|dog|cat))\b/iu;
 const namesAnimal = (text: string) =>
   ANIMAL.test(text.replace(/\s+/gu, " ").replace(NOT_ANIMAL, " "));
+
+const describesAnimal = (html: string) =>
+  pageText(html)
+    .split(/[.!?;\n]+/u)
+    .some((sentence) => !WARNING.test(sentence) && namesAnimal(sentence));
 
 /**
  * Supply Smart's `isPet` (owner 2026-12-29: a product is for people or for animals, nothing finer). Only a product
@@ -49,7 +55,6 @@ export function petField(product: MarketplaceProduct): { isPet?: boolean } {
   const details = product.product?.detailsHtml;
   return {
     isPet:
-      !FOR_PEOPLE.test(title) &&
-      (namesAnimal(title) || (!!details && namesAnimal(pageText(details)))),
+      !FOR_PEOPLE.test(title) && (namesAnimal(title) || (!!details && describesAnimal(details))),
   };
 }
