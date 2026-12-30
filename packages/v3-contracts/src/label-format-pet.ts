@@ -8,7 +8,7 @@ import type { LabelFormat } from "./label-formats.js";
  * no serving, so the serving stays empty.
  */
 const LEAD =
-  "^(?:(?:key\\s+|clean\\s+)?(?:active\\s+)?ingredients?|guaranteed\\s+analysis|maximum\\s+potency|amounts?)?[\\s:,–—-]*";
+  "^[*†\\s]*(?:(?:key\\s+|clean\\s+)?(?:active\\s+)?ingredients?|guaranteed\\s+analysis|maximum\\s+potency|amounts?)?[\\s:,–—-]*";
 const UNIT =
   "(?:soft\\s*chews?|chews?|chewables?|tablets?|tabs?|capsules?|caplets?|gel\\s*caps?|soft\\s*gels?|scoops?|droppers?|drops?|capfuls?|pumps?|sprays?|packets?|pouch(?:es)?|sachets?|sticks?|bites?|gummies|gummy|treats?|pellets?|wafers?|biscuits?|teaspoons?|tsp|tablespoons?|tbsp|(?:fluid\\s+|fl\\.?\\s*)?(?:ounces?|oz)|ml|cc|grams?|gm|g)";
 const PACK = "(?:jar|container|bottle|bag|box|tub|canister|pail|kg|lbs?|pounds?|serving)";

@@ -18,6 +18,7 @@ test.each([
   ["Guaranteed Analysis per Soft Chew (2g): Min.", "Soft Chew (2g)"],
   ["Active Ingredients per scoop: 1 scoop = 1 tablespoon = 10 g (scoop included)", "scoop"],
   ["Active Ingredients (Per 1 Capful):", "1 Capful"],
+  ["*per tsp (2.3 g)", "tsp (2.3 g)"], // B07MGKJX5Q
 ])("the serving of %j", (line, serving) => {
   expect(petServingIn(line)).toBe(serving);
 });

@@ -40,6 +40,8 @@ const LABEL_HEADING = new RegExp(
     // Amazon's "Important information" prints a bare "Ingredients" heading line (owner 2026-10-05).
     String.raw`Ingredients\s*$`,
     String.raw`(?:Other|Inactive)\s+Ingredients\b`,
+    // Liquid-Vet B07BD7RL8B (KAN-341, 2026-12-30): the page's only label text is "Active Ingredients (Per 1 Capful): 870 mg …".
+    String.raw`Active\s+Ingredients\s*\(\s*Per\b`,
     String.raw`Serving\s+Size\s*:?\s*\d`,
     String.raw`Amount\s+Per\s+Serving\b`,
     // KAN-301 (2026-11-28): amazon.fr pages print «Ingrédients» (Forté Pharma: 16 of 20 trial products had their list

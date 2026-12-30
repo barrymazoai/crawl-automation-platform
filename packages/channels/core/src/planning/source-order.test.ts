@@ -65,3 +65,8 @@ it.each([
 ])("detects a label section without claiming completeness: %s", (html, expected) => {
   expect(hasLabelSection(html)).toBe(expected);
 });
+
+it("reads a page whose only label text is its dosed actives, never prose that names them", () => {
+  expect(hasLabelSection("<p>Active Ingredients (Per 1 Capful): 870 mg MSM</p>")).toBe(true);
+  expect(hasLabelSection("<p>Our active ingredients (per our vets) are natural</p>")).toBe(false);
+});
