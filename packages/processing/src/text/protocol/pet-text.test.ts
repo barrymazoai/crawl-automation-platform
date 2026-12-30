@@ -107,3 +107,67 @@ it("keeps the first basis and its dose, quoted from the page", () => {
   expect(formula?.servingSize).toEqual({ text: "teaspoon (5mL)", start: 42, end: 56 });
   expect(formula?.columns[0]?.rows[0]?.amount).toEqual({ text: "25 mg", start: 57, end: 62 });
 });
+
+/** Liquid-Vet B07BD7RL8B: the page's label is one sentence, followed by Amazon's bullets. */
+function readLiquidVet(formats?: readonly LabelFormatId[], bullets = "About this item") {
+  const label =
+    "Active ingredients (per 1 capful): 1523 mg Glucosa-Vet – a proprietary blend of Glucosamine and MSM.";
+  const claim = "Contains ALL the KEY Ingredients: combining 1500 mg glucosamine PLUS MSM";
+  const part = (name: string) => ({
+    kind: "blend_component",
+    name: at(1, name),
+    amount: null,
+    dailyValue: null,
+    purpose: null,
+    amountStatus: "not_declared",
+    parentRowIndex: 0,
+  });
+  const total = {
+    ...part("Glucosa-Vet"),
+    kind: "blend_total",
+    amount: at(1, "1523 mg"),
+    amountStatus: "printed",
+    parentRowIndex: null,
+  };
+  const text = `${label}\n\n${bullets}\n\n${claim}`;
+  return decodeLabelText({
+    scope: { range: { start: 0, end: text.length } },
+    text,
+    response: JSON.stringify({
+      codec: "label-extraction/1",
+      formula: {
+        drugFacts: null,
+        servingSize: at(1, "1 capful"),
+        servingsPerContainer: null,
+        columns: [
+          {
+            heading: at(1, "Active ingredients (per 1 capful)"),
+            rows: [total, part("Glucosamine"), part("MSM")],
+          },
+        ],
+      },
+      otherIngredients: null,
+      formulaComplete: true,
+      ingredientsComplete: false,
+      exclusions: [
+        { quote: at(1, "a proprietary blend of"), reason: "noise" },
+        { quote: at(1, "and"), reason: "noise" },
+        { quote: at(3, bullets), reason: "marketing" },
+        { quote: at(5, claim), reason: "marketing" },
+      ],
+      issues: [{ code: "INGREDIENTS_MISSING", detail: "No list." }],
+    }),
+    policyVersion: "label-text/6",
+    formats,
+  });
+}
+
+it("leaves out a blend's linking words and Amazon's bullets with a dose, for a pet page only", () => {
+  const { codes, candidate } = readLiquidVet(US_PET_LABEL_FORMATS);
+  expect(codes).toEqual([]);
+  expect(candidate.formula?.columns[0]?.rows[0]?.amount?.text).toBe("1523 mg");
+  expect(readLiquidVet().codes).toContain("LABEL.COVERAGE_UNCERTAIN");
+  expect(readLiquidVet(US_PET_LABEL_FORMATS, "More facts").codes).toContain(
+    "LABEL.COVERAGE_UNCERTAIN",
+  );
+});

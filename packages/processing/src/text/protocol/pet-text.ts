@@ -4,6 +4,7 @@ import {
   type LabelTextCandidate,
 } from "@crawl-automation/v3-contracts";
 import type { Quote } from "./evidence-lines.js";
+import { exclusionCodes } from "./label-exclusions.js";
 import { ingredientHeadingAllowed } from "./label-structure.js";
 import { quotePetServing } from "./pet-serving.js";
 
@@ -59,7 +60,7 @@ const INACTIVE = /^inactive\s+ingredients?\s*:?$/i;
 export function petTextCodes(
   candidate: LabelTextCandidate,
   codes: readonly string[],
-  at: { text: string; formats: readonly LabelFormatId[] | undefined },
+  at: { text: string; policyVersion: string; formats: readonly LabelFormatId[] | undefined },
 ): string[] {
   if (!readsPetServing(at.formats)) {
     return [...codes];
@@ -67,6 +68,9 @@ export function petTextCodes(
   return codes.filter((code) => {
     if (code === "LABEL.INGREDIENT_HEADING_INVALID") {
       return !inactiveAfterRows(candidate, at.text);
+    }
+    if (code === "LABEL.COVERAGE_UNCERTAIN") {
+      return exclusionCodes({ ...at, candidate: withoutPageText(candidate, at.text) }).length > 0;
     }
     // Enzyme or probiotic groups read as blends, with no inactive list printed (B002YGORPW): the formula stands.
     return !(
@@ -86,4 +90,29 @@ function inactiveAfterRows(candidate: LabelTextCandidate, text: string): boolean
   const ends = rowsOf(candidate).map((row) => Math.max(row.name.end, row.amount?.end ?? 0));
   const last = Math.max(0, ...ends.filter((end) => end <= other.heading.start));
   return last > 0 && /^[\s"'“”’.,;)\]]*$/u.test(text.slice(last, other.heading.start));
+}
+
+const BLEND_OF = /^an?\s+proprietary\s+blend\s+of$/i;
+const ABOUT_ITEM = /(?:^|\n)\s*About this item\s*(?=\n)/i;
+
+/**
+ * Liquid-Vet B07BD7RL8B: the words between a blend and its parts, and Amazon's "About this item" bullets printed after
+ * the label ("combining 1500 mg glucosamine PLUS, MSM"), are no label content.
+ */
+function withoutPageText(candidate: LabelTextCandidate, text: string): LabelTextCandidate {
+  const rows = rowsOf(candidate);
+  const last = Math.max(
+    0,
+    ...rows.map((row) => Math.max(row.name.end, row.amount?.end ?? 0)),
+    ...(candidate.otherIngredients?.items ?? []).map((item) => item.end),
+  );
+  const about = last ? ABOUT_ITEM.exec(text.slice(last)) : null;
+  const bullets = about ? last + about.index : Infinity;
+  const blend = rows.some((row) => row.kind === "blend_total");
+  const exclusions = candidate.exclusions.filter(
+    ({ quote, reason }) =>
+      !(blend && reason === "noise" && BLEND_OF.test(quote.text.trim())) &&
+      !(reason === "marketing" && quote.start >= bullets),
+  );
+  return { ...candidate, exclusions };
 }

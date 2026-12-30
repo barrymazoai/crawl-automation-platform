@@ -108,7 +108,9 @@ function validateCandidate(input: {
   }
   const warnings = candidateWarnings(candidate, text, assessment.warnings);
   const marketCodes = input.market.textCodes(candidate, [...codes], { text, policyVersion });
-  const kept = new Set(petTextCodes(candidate, marketCodes, { text, formats: input.formats }));
+  const kept = new Set(
+    petTextCodes(candidate, marketCodes, { text, policyVersion, formats: input.formats }),
+  );
   const status = candidateStatus({ candidate, assessment, codes: kept });
   return { candidate, status, codes: [...kept], warnings };
 }
