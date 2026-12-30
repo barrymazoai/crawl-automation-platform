@@ -20,15 +20,15 @@ import { versionedResourceGate } from "./resources/versioned-gate.js";
 import { failureCode } from "./failure-code.js";
 import { once } from "./activity-options.js";
 import {
-  KnownFormulaSchema,
   type CaptureResult,
   type PipelineActivities,
   type PlanActivities,
   type ProductPipelineInput,
 } from "./pipeline-model.js";
+import { knownFormula } from "./known-formula.js";
 import { reuseSiblingFormula } from "./sibling-reuse.js";
 import { streamLabel } from "./stream-label.js";
-import { notSupplement } from "./not-supplement.js";
+import { labelNeverRead, notSupplement } from "./not-supplement.js";
 import { dtcReviewScope } from "./dtc-review-scope.js";
 
 /** The same formula planning, reuse and Label steps follow HTTP and browser captures. */
@@ -43,35 +43,21 @@ export async function collectCapturedProduct(
   // Old strict workflow inputs could not contain sourceUrl: their command payload stays identical.
   const request = input.sourceUrl ? { ...sourcePlan, sourceUrl: input.sourceUrl } : sourcePlan;
   const outcome = ChannelPlanOutcomeSchema.parse(await plan.prepareChannelProduct(request));
-  const { listingId, variantId } = sourcePlan.owner;
   // A forced run reuses nothing; inputs started before the flag existed never carry it, so their history replays.
-  if (input.forceFormula) {
-    return extractFormula(input, pipeline, { captured, outcome });
-  }
-  const known = KnownFormulaSchema.parse(
-    await pipeline.findKnownFormula({
-      runId: input.runId,
-      channel: input.channel,
-      listingId,
-      variantId,
-    }),
-  );
+  const known = input.forceFormula ? null : await knownFormula(input, pipeline, sourcePlan);
   if (known) {
-    return withEnrichmentSource(
-      {
-        status: "collected",
-        reusedFormula: true,
-        operationId: known.operationId,
-        observation: sourcePlan.owner,
-      },
-      sourcePlan,
-    );
+    return withEnrichmentSource(known, sourcePlan);
   }
-  const reused = await reuseSiblingFormula({ input, pipeline, captured, plan: outcome });
-  if (reused) {
-    return withEnrichmentSource(reused, sourcePlan);
+  const unread = labelNeverRead(input, captured);
+  if (unread) {
+    return unread;
   }
-  return extractFormula(input, pipeline, { captured, outcome });
+  const reused = input.forceFormula
+    ? null
+    : await reuseSiblingFormula({ input, pipeline, captured, plan: outcome });
+  return reused
+    ? withEnrichmentSource(reused, sourcePlan)
+    : extractFormula(input, pipeline, { captured, outcome });
 }
 
 /** The product's own Label steps from its planned sources. */

@@ -11,7 +11,7 @@ import type {
   DiscoveredVariant,
 } from "./capture-request.js";
 import { capturedPage } from "./captured-page.js";
-import { inPetDepartment, nonSupplementPath } from "../product-scope.js";
+import { inPetDepartment, labelNeverReadPath, nonSupplementPath } from "../product-scope.js";
 import type { ProductSourcePlans } from "./source-plans.js";
 import type { CaptureMode } from "../capture.js";
 import { neverCollectResult } from "./never-collect.js";
@@ -161,8 +161,10 @@ function categoryScope(adapter: ChannelAdapter, categories: string[] | undefined
     ...(adapter.nonSupplementCategories ?? []),
     ...(pets?.nonSupplementCategories ?? []),
   ]);
+  const unread = pets ? labelNeverReadPath(categories, pets) : null;
   return {
     ...(path ? { nonSupplement: path } : {}),
+    ...(unread ? { labelNeverRead: unread } : {}),
     ...(pets ? { labelFormats: [...pets.labelFormats] } : {}),
   };
 }

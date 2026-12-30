@@ -62,6 +62,8 @@ export type ProductCaptureResult =
       discovered?: DiscoveredVariant[];
       /** The store's breadcrumb, when it files the product outside supplements (owner 2026-10-08). */
       nonSupplement?: string[];
+      /** The store's breadcrumb, when a product filed there never has its label read (owner 2026-12-30). */
+      labelNeverRead?: string[];
       /** The label formats of the product's department, when not the channel's own (pet supplements). */
       labelFormats?: LabelFormatId[];
     }

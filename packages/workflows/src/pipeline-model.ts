@@ -102,6 +102,8 @@ export const CaptureResultSchema = z.discriminatedUnion("status", [
     discovered: DiscoveredVariantsSchema.optional(),
     /** The store's breadcrumb when it files the product outside supplements (absent in earlier histories). */
     nonSupplement: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
+    /** The store's breadcrumb when no label is read for a product filed there (absent in earlier histories). */
+    labelNeverRead: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
     /** The product's own label formats, a pet supplement's (absent in earlier histories and for other products). */
     labelFormats: LabelFormatsSchema.optional(),
   }),

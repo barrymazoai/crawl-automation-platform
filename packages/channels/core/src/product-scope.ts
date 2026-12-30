@@ -88,6 +88,16 @@ export function inPetDepartment(
   return !!department && categories?.[0]?.toLowerCase() === department.name.toLowerCase();
 }
 
+/** The breadcrumb, when the department never reads the label of a product filed there; otherwise null. */
+export function labelNeverReadPath(
+  categories: readonly string[] | undefined,
+  { labelNeverRead }: PetDepartment,
+): string[] | null {
+  return nonSupplementPath(categories, labelNeverRead.except)
+    ? null
+    : nonSupplementPath(categories, labelNeverRead.categories);
+}
+
 /** The breadcrumb from the page's JSON-LD script texts; a block that does not parse is skipped. */
 export function jsonLdBreadcrumbs(scripts: string[]): string[] {
   const values = scripts.flatMap((text) => {

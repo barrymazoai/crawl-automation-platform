@@ -191,6 +191,8 @@ export interface PetDepartment {
   name: string;
   /** Categories below it that hold no supplements; read like `nonSupplementCategories`, inside this department only. */
   nonSupplementCategories: readonly string[];
+  /** Categories whose products' labels are never read, even a readable one; `except` names what they hold and is read. */
+  labelNeverRead: { categories: readonly string[]; except: readonly string[] };
   /** The label formats its products are read in, in place of the channel's. */
   labelFormats: readonly LabelFormatId[];
 }

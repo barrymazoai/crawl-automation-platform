@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jsonLdBreadcrumbs, nonSupplementPath } from "./product-scope.js";
+import { jsonLdBreadcrumbs, labelNeverReadPath, nonSupplementPath } from "./product-scope.js";
 
 describe("store categories (owner 2026-10-08)", () => {
   it("reads a JSON-LD breadcrumb in position order and skips blocks that do not parse", () => {
@@ -39,5 +39,25 @@ describe("store categories (owner 2026-10-08)", () => {
       nonSupplementPath(["Eye Cream > Smoothing and Brightening > Hydrating"], outside),
     ).toEqual(["Eye Cream > Smoothing and Brightening > Hydrating"]);
     expect(nonSupplementPath(["Supplement > Neck and Decollete cream"], outside)).toBeNull();
+  });
+
+  it("never reads a label filed under a named pet category, except what it is told to read (KAN-341)", () => {
+    const pets = {
+      name: "Pet Supplies",
+      nonSupplementCategories: [],
+      labelFormats: [],
+      labelNeverRead: { categories: ["Food", "Ear Care"], except: ["Food Toppers"] },
+    };
+    const ears = ["Pet Supplies", "Dogs", "Health Supplies", "Ear Care"];
+    expect(labelNeverReadPath(ears, pets)).toEqual(ears);
+    expect(labelNeverReadPath(["Pet Supplies", "Dogs", "Food", "Dry"], pets)).not.toBeNull();
+    for (const read of [
+      ["Pet Supplies", "Dogs", "Food", "Food Toppers"],
+      ["Pet Supplies", "Dogs", "Treats"],
+      ["Pet Supplies", "Dogs", "Health Supplies", "Supplements & Vitamins"],
+      undefined,
+    ]) {
+      expect(labelNeverReadPath(read, pets)).toBeNull();
+    }
   });
 });
