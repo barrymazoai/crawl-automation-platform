@@ -40,7 +40,7 @@ describe("Amazon HTTP product addresses", () => {
     expect(amazonAdapter.httpPolicy).toEqual({
       origins: ["https://www.amazon.com"],
       maxBytes: 6 * 1024 * 1024,
-      timeoutMs: 75_000,
+      timeoutMs: 125_000,
       accessChallenge: isAmazonChallenge,
     });
     expect(amazonAdapter.planning?.channel).toBe("amazon");

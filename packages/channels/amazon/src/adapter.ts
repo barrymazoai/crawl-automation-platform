@@ -60,7 +60,7 @@ const httpPolicy = (site: AmazonSite) =>
   ({
     origins: [site.origin],
     maxBytes: AMAZON_MAX_BYTES,
-    timeoutMs: 75_000,
+    timeoutMs: 125_000,
     accessChallenge: isAmazonChallenge,
     ...(site.language ? { query: { language: site.language } } : {}),
   }) as const;

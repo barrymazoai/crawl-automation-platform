@@ -12,8 +12,11 @@ import {
 } from "./scraperapi-settings.js";
 
 const PROVIDER_URL = "https://api.scraperapi.com/";
-/** ScraperAPI may retry on its side for up to 60 s; the whole fetch gets 70 s. */
-const TIMEOUT_MS = 70_000;
+/**
+ * The longest a whole fetch may take; a channel's own page policy may be shorter. 70 s until 2026-12-30: ScraperAPI
+ * then answered Amazon pages later than that, and each one became a Review with its outcome unknown (KAN-341).
+ */
+const TIMEOUT_MS = 120_000;
 /** Same-site redirects followed (e.g. Amazon's /dp/<asin> to its slugged address); each one is a paid request. */
 const MAX_HOPS = 2;
 /** Statuses that are the page's own answer; anything else is a provider failure. */
