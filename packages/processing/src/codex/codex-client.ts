@@ -1,4 +1,4 @@
-import { withCause } from "@crawl-automation/platform";
+import { recordRecovery, withCause } from "@crawl-automation/platform";
 import {
   CodexError,
   CodexRpc,
@@ -8,6 +8,12 @@ import {
   finishCodexWorkspace,
   type CodexConnectionFactory,
 } from "@crawl-automation/platform";
+import {
+  REFUSED_RETRIES,
+  accountPace,
+  isAccountRefusal,
+  type AccountPace,
+} from "./account-pace.js";
 import type { CodexModelProfile } from "./codex-profile.js";
 import { privateSettings, type CodexClientSettings } from "./codex-settings.js";
 import { runOwnedTurn, type CodexCall } from "./codex-turn.js";
@@ -16,7 +22,8 @@ const defaultConnection: CodexConnectionFactory = (options) => new CodexRpc(opti
 
 /**
  * Codex through its app-server, shared by the text and vision models: one owned process and one disposable working
- * directory per call; no restart, resume, repair or fallback model. Closing cancels every call in flight.
+ * directory per call; no resume, repair or fallback model. A turn is asked again only when the account refused it (429)
+ * before any work, at most twice. Closing cancels every call in flight.
  */
 export class CodexClient {
   private readonly active = new Set<CodexRpc>();
@@ -26,7 +33,11 @@ export class CodexClient {
   private constructor(
     readonly settings: Readonly<CodexClientSettings>,
     private readonly environment: NodeJS.ProcessEnv,
-    private readonly setup: { profile: CodexModelProfile; connect: CodexConnectionFactory },
+    private readonly setup: {
+      profile: CodexModelProfile;
+      connect: CodexConnectionFactory;
+      pace: AccountPace | null;
+    },
   ) {}
 
   static async open(
@@ -35,6 +46,8 @@ export class CodexClient {
       environment: NodeJS.ProcessEnv;
       profile: CodexModelProfile;
       connect?: CodexConnectionFactory;
+      /** Defaults to the account's own pace; a client given its own connection has none unless it names one. */
+      pace?: AccountPace;
     },
   ): Promise<CodexClient> {
     let settings: CodexClientSettings;
@@ -45,7 +58,11 @@ export class CodexClient {
       error.cause = cause;
       throw error;
     }
-    const setup = { profile: options.profile, connect: options.connect ?? defaultConnection };
+    const setup = {
+      profile: options.profile,
+      connect: options.connect ?? defaultConnection,
+      pace: options.pace ?? (options.connect ? null : accountPace(settings.codexHome)),
+    };
     return new CodexClient(Object.freeze(settings), { ...options.environment }, setup);
   }
 
@@ -64,17 +81,39 @@ export class CodexClient {
   }
 
   async run(call: CodexCall, signal: AbortSignal, onStopped?: () => void): Promise<string> {
-    const lifetime = this.lifetime(signal);
     try {
-      return await this.withConnection(lifetime, ({ rpc, cwd }) =>
-        runOwnedTurn({ rpc, cwd, settings: this.settings }, call, lifetime),
-      );
+      return await this.pacedTurn(call, signal);
     } catch (error) {
       throw error instanceof CodexError
         ? withCause(this.setup.profile.renameError(error), error)
         : error;
     } finally {
       onStopped?.();
+    }
+  }
+
+  /** Waiting for the account is not part of a turn's own time limit; cancelling or closing ends the wait. */
+  private async pacedTurn(call: CodexCall, signal: AbortSignal): Promise<string> {
+    const { pace } = this.setup;
+    const waiting = AbortSignal.any([signal, this.stopped.signal]);
+    for (let refusals = 0; ; refusals++) {
+      this.assertOpen(signal);
+      const startedAt = await pace?.turn(waiting);
+      const lifetime = this.lifetime(signal);
+      try {
+        return await this.withConnection(lifetime, ({ rpc, cwd }) =>
+          runOwnedTurn({ rpc, cwd, settings: this.settings }, call, lifetime),
+        );
+      } catch (error) {
+        if (!pace || startedAt === undefined || !isAccountRefusal(error)) {
+          throw error;
+        }
+        pace.refused(startedAt);
+        if (refusals >= REFUSED_RETRIES) {
+          throw error;
+        }
+        recordRecovery(error, { operation: "model-turn-refused", refusals: refusals + 1 });
+      }
     }
   }
 

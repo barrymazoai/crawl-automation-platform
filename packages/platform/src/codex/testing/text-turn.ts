@@ -38,6 +38,12 @@ function emitInternalEvents(scenario: string): boolean {
       return true;
     }
   }
+  if (scenario === "refused") {
+    const codexErrorInfo = { responseTooManyFailedAttempts: { httpStatusCode: 429 } };
+    const message = "exceeded retry limit, last status: 429 Too Many Requests, request id: fixture";
+    notify("error", { ...common, error: { message, codexErrorInfo }, willRetry: false });
+    return true;
+  }
   if (scenario === "rerouted") {
     notify("model/rerouted", { ...common, fromModel: "fixture-model", toModel: "other-model" });
     return true;

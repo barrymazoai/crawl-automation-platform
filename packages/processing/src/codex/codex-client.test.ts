@@ -9,6 +9,7 @@ import {
   sha256,
   type CodexConnectionOptions,
 } from "@crawl-automation/platform";
+import { AccountPace, PACE } from "./account-pace.js";
 import { CodexClient } from "./codex-client.js";
 import { asVisionCodexError } from "./codex-errors.js";
 import type { CodexModelProfile } from "./codex-profile.js";
@@ -24,9 +25,15 @@ const profile = (changes: Partial<CodexModelProfile> = {}): CodexModelProfile =>
   ...changes,
 });
 
+/** With several scenarios, each connection plays the next one; the last repeats. */
 async function openClient(
-  scenario: string,
-  options: { profile?: CodexModelProfile; effort?: string; model?: string } = {},
+  scenario: string | string[],
+  options: {
+    profile?: CodexModelProfile;
+    effort?: string;
+    model?: string;
+    pace?: AccountPace;
+  } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), "codex-client-"));
   const codexHome = join(root, "home");
@@ -46,10 +53,13 @@ async function openClient(
   const connections: CodexConnectionOptions[] = [];
   const connect = (connection: CodexConnectionOptions) => {
     connections.push(connection);
+    const played = Array.isArray(scenario)
+      ? (scenario[connections.length - 1] ?? scenario.at(-1) ?? "success")
+      : scenario;
     return new CodexRpc({
       ...connection,
       executable: process.execPath,
-      args: ["--import", "tsx", fakeCodexServerPath, scenario],
+      args: ["--import", "tsx", fakeCodexServerPath, played],
       // Resolve the test loader from platform; the thread still receives its isolated workspace.
       cwd: dirname(fakeCodexServerPath),
       env: {},
@@ -60,8 +70,17 @@ async function openClient(
     environment,
     profile: options.profile ?? profile(),
     connect,
+    ...(options.pace ? { pace: options.pace } : {}),
   });
   return { root, settings, client, connections };
+}
+
+function fakeClock() {
+  let time = 0;
+  const wait = async (ms: number) => {
+    time += ms;
+  };
+  return { now: () => time, clock: { now: () => time, wait } };
 }
 
 const call = { prompt: "evidence", outputSchema: { type: "object" } };
@@ -103,6 +122,35 @@ describe("shared Codex client", () => {
     );
     expect([opened.connections.length, stopped]).toEqual([1, 1]);
     await opened.client.close();
+  });
+
+  it("asks a turn the account refused (429) again after the hold, at most twice", async () => {
+    const waits = fakeClock();
+    const pace = new AccountPace(waits.clock);
+    const recovers = await openClient(["refused", "success"], { pace });
+    expect(await recovers.client.run(call, signal())).toContain('"formula"');
+    expect(recovers.connections).toHaveLength(2);
+    expect(waits.now()).toBeGreaterThanOrEqual(PACE.holdMs);
+    await recovers.client.close();
+
+    const refused = await openClient("refused", { pace });
+    let stopped = 0;
+    await expect(refused.client.run(call, signal(), () => stopped++)).rejects.toMatchObject({
+      code: "TEXT.CODEX_TURN_FAILED",
+      detail: expect.stringContaining("429"),
+    });
+    expect([refused.connections.length, stopped]).toEqual([3, 1]);
+    await refused.client.close();
+  });
+
+  it("asks nothing again when the failure is not a refusal, and closing ends a wait", async () => {
+    const pace = new AccountPace();
+    const opened = await openClient("failed-turn", { pace });
+    await expect(opened.client.run(call, signal())).rejects.toBeInstanceOf(CodexError);
+    const waiting = opened.client.run(call, signal());
+    await opened.client.close();
+    await expect(waiting).rejects.toThrow();
+    expect(opened.connections).toHaveLength(1);
   });
 
   it("jointly attaches separate original images without changing their bytes and cleans the workspace", async () => {
