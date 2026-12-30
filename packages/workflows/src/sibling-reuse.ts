@@ -50,7 +50,15 @@ export async function reuseSiblingFormula(parts: {
   let result = SiblingReuseResultSchema.parse(await pipeline.reuseSiblingFormula(request));
   const manifest = parts.plan?.status === "prepared" ? parts.plan.manifest : undefined;
   if (needsLabelImage(result, manifest) && patched("formula-reuse-ocr-v1")) {
-    result = await checkLabelImage({ input, pipeline, sourcePlan, request, manifest });
+    const { labelFormats } = captured;
+    result = await checkLabelImage({
+      input,
+      pipeline,
+      sourcePlan,
+      request,
+      manifest,
+      labelFormats,
+    });
   }
   return result.status === "reused" ? collectedFrom(result, sourcePlan) : null;
 }
@@ -84,6 +92,7 @@ async function checkLabelImage(step: {
   sourcePlan: ChannelPlanInput;
   request: SiblingReuseRequest;
   manifest: Manifest;
+  labelFormats?: Captured["labelFormats"];
 }): Promise<ReuseResult> {
   const labelImage = await labelImageSelection(step);
   if (!labelImage) {

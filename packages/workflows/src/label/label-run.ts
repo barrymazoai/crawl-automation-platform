@@ -33,8 +33,13 @@ export interface LabelRun {
   sourceCauses?: Map<string, SafeErrorSummary>;
 }
 
-export function labelRun(entry: LabelWorkflowInput, stream: LabelStream): LabelRun {
-  const gate = versionedResourceGate(entry.resources);
+/** `permitScope` names the permits of label steps run outside the Label workflow, beside the caller's own gate. */
+export function labelRun(
+  entry: LabelWorkflowInput,
+  stream: LabelStream,
+  permitScope?: string,
+): LabelRun {
+  const gate = versionedResourceGate(entry.resources, { scope: permitScope });
   const call = (kind: QueueKind, name: string, value: unknown) =>
     gate(name, (binding) => {
       // The lazy legacy gate must emit its existing markers before this new activity option patch.

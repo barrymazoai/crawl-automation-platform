@@ -384,3 +384,17 @@ it("keeps the old reserve-error path when the failure-release patch is absent", 
   expect(state.release).not.toHaveBeenCalled();
   expect(work).not.toHaveBeenCalled();
 });
+
+it("a second gate in one run takes its own permit IDs when it names a scope", async () => {
+  const work = async () => "done";
+  await resourceGate(config)("work", work);
+  const second = resourceGate(config, "sibling-label");
+  await second("work", work);
+  await second("work", work);
+  const run = "permit-7b0c6a52-3a47-4f5b-9a4e-4c3c1f0a9d11";
+  expect(state.reserve.mock.calls.map(([request]) => request.permitId)).toEqual([
+    `${run}-0`,
+    `${run}-sibling-label-0`,
+    `${run}-sibling-label-1`,
+  ]);
+});

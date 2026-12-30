@@ -4,10 +4,10 @@ import { resourceGate, type GatedWork } from "./resource-gate.js";
 /** The old implementation is loaded only for histories without this patch marker. */
 export function versionedResourceGate(
   raw: unknown,
-  options: { ignoreLegacyBinding?: boolean } = {},
+  options: { ignoreLegacyBinding?: boolean; scope?: string | undefined } = {},
 ) {
   if (patched("resource-gate-v1")) {
-    return resourceGate(raw);
+    return resourceGate(raw, options.scope);
   }
   let legacy: Promise<typeof import("@crawl-automation/v3-product/resource-workflow")> | undefined;
   let gate: ReturnType<

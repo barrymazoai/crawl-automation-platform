@@ -1,4 +1,9 @@
-import { FileAcquireOutcomeSchema, type ChannelPlanInput } from "@crawl-automation/v3-contracts";
+import {
+  FileAcquireOutcomeSchema,
+  type ChannelPlanInput,
+  type LabelFormatId,
+} from "@crawl-automation/v3-contracts";
+import { patched } from "@temporalio/workflow";
 import { ocrImage } from "./label/label-image-ocr.js";
 import type { Manifest } from "./label/label-model.js";
 import { labelRun } from "./label/label-run.js";
@@ -22,10 +27,18 @@ export async function labelImageSelection(step: {
   pipeline: PipelineActivities;
   sourcePlan: ChannelPlanInput;
   manifest: Manifest;
+  /** The product's own label formats; the Label workflow's task is the same file, so both must name them. */
+  labelFormats?: LabelFormatId[] | undefined;
 }): Promise<unknown> {
-  const { input, pipeline, sourcePlan } = step;
-  const task = await pipeline.prepareLabelTask({ pipeline: input, sourcePlan });
-  const run = labelRun(task, DOWNLOADED);
+  const { input, pipeline, sourcePlan, labelFormats } = step;
+  const task = await pipeline.prepareLabelTask({
+    pipeline: input,
+    sourcePlan,
+    ...(labelFormats ? { labelFormats } : {}),
+  });
+  // This runs inside the product's own run, where capture already took permit 0.
+  const scope = patched("sibling-label-permits-v1") ? "sibling-label" : undefined;
+  const run = labelRun(task, DOWNLOADED, scope);
   for (const source of step.manifest.sources) {
     if (source.kind !== "file-image") {
       continue;

@@ -65,8 +65,15 @@ function activities(answers: unknown[]) {
   } as unknown as PipelineActivities & { reuseSiblingFormula: typeof reuse };
 }
 
-function run(pipeline: PipelineActivities, labelText: string | null = null) {
-  const captured = { status: "captured", sourcePlan, factsComplete: false, labelText, family };
+function run(pipeline: PipelineActivities, labelText: string | null = null, own: object = {}) {
+  const captured = {
+    status: "captured",
+    sourcePlan,
+    factsComplete: false,
+    labelText,
+    family,
+    ...own,
+  };
   return reuseSiblingFormula({
     input: input as unknown as ProductPipelineInput,
     pipeline,
@@ -109,6 +116,21 @@ describe("sibling reuse with the facts image", () => {
     const pipeline = activities([noText]);
     expect(await run(pipeline)).toBeNull();
     expect(pipeline.reuseSiblingFormula).toHaveBeenCalledOnce();
+  });
+
+  it("prepares the label task with the product's own label formats, as the Label workflow does", async () => {
+    env.ocr.mockResolvedValue({ kind: "selection", selection: matched });
+    const labelFormats = ["us-facts/1", "pet-product-facts/1"];
+    const pet = activities([noText, reused]);
+    await run(pet, null, { labelFormats });
+    expect(pet.prepareLabelTask).toHaveBeenCalledWith({
+      pipeline: input,
+      sourcePlan,
+      labelFormats,
+    });
+    const human = activities([noText, reused]);
+    await run(human);
+    expect(human.prepareLabelTask).toHaveBeenCalledWith({ pipeline: input, sourcePlan });
   });
 
   it("stops at a file Review without reading any image", async () => {

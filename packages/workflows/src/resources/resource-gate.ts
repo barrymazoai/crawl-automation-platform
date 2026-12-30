@@ -10,9 +10,11 @@ export type { GatedWork, ResourceActivityBinding, ResourceGrant } from "./resour
 /**
  * One permit per step. Activity cancellation waits for acknowledgement; activity/scope timeouts also
  * enter finally. Server-enforced workflow termination/timeouts cannot execute workflow cleanup.
+ * A permit ID is the run, then this gate's own count from zero: a second gate in one run needs its own `scope`.
  */
-export function resourceGate(raw: unknown) {
+export function resourceGate(raw: unknown, scope?: string) {
   const config = raw === undefined ? undefined : ResourceGateSchema.parse(raw);
+  const prefix = scope ? `${scope}-` : "";
   let sequence = 0;
   const waiting = { polls: 0 };
   return async <Result>(name: string, run: GatedWork<Result>): Promise<Result> => {
@@ -23,7 +25,7 @@ export function resourceGate(raw: unknown) {
     const info = workflowInfo();
     const pool = config.pools?.[name];
     const request: ResourceRequest = {
-      permitId: `permit-${info.runId}-${sequence++}`,
+      permitId: `permit-${info.runId}-${prefix}${sequence++}`,
       workflowId: info.workflowId,
       runId: info.runId,
       needs,
