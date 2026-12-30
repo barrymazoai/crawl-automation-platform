@@ -6,12 +6,11 @@ import {
   hasClosedPrintedIngredients,
   isIngredientHeading,
   labelFormatsOfCandidate,
-  petServingIn,
-  readsPetServing,
   labelImageIntegrityCodes,
   type LabelFormatId,
   legacyLabelExtractionSchema,
 } from "@crawl-automation/v3-contracts";
+import { keepPetDoses, readPetImage } from "../../label/pet-label.js";
 import { labelValidationErrors } from "../../label/validation-errors.js";
 import { visionFailure } from "../vision-errors.js";
 import { splitOtherIngredients } from "./ingredient-transcription.js";
@@ -111,7 +110,7 @@ export function decodeIngredientPresenceAnswer(
   const saved = savedAnswerSchema.parse(JSON.parse(response));
   const wire = labelIngredientPresenceWireSchema.parse(JSON.parse(saved.raw));
   const candidate = LabelImageCandidateSchema.parse({
-    ...withPetServing(
+    ...readPetImage(
       withPrintedHeading(retainDailyValueHeading(wire.label), saved.dailyValueHeading),
       formats,
     ),
@@ -123,26 +122,8 @@ export function decodeIngredientPresenceAnswer(
     },
     ...labelFormatsOfCandidate(formats),
   });
+  keepPetDoses(candidate.formula, formats);
   return judgeIngredientPresence(candidate, wire.otherIngredientsBlock);
-}
-
-/** A pet label's serving, when the answer kept it only as its one column's heading ("Each Soft Chew Contains:"). */
-function withPetServing<Label extends ReturnType<typeof retainDailyValueHeading>>(
-  label: Label,
-  formats: readonly LabelFormatId[] | undefined,
-): Label {
-  const { formula } = label;
-  if (
-    !readsPetServing(formats) ||
-    !formula ||
-    formula.servingSize ||
-    formula.columns.length !== 1
-  ) {
-    return label;
-  }
-  const evidence = formula.columns[0]?.heading?.text ?? "";
-  const text = petServingIn(evidence);
-  return text ? { ...label, formula: { ...formula, servingSize: { text, evidence } } } : label;
 }
 
 /**

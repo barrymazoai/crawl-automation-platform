@@ -1,5 +1,6 @@
 import type { LabelImageCandidate } from "@crawl-automation/v3-contracts";
 import { splitFinalAnd } from "../../label/transcript/final-and.js";
+import { keepPetDoses } from "../../label/pet-label.js";
 import { labelValidationErrors } from "../../label/validation-errors.js";
 import { visionFailure } from "../vision-errors.js";
 import { squashAmount } from "./label-amount-position.js";
@@ -115,6 +116,7 @@ export function decodeTranscriptAnswer(response: string) {
   if (dosedRows(built.candidate).some(({ index }) => !confirmed.has(index)) || !byOcr) {
     codes.add(labelValidationErrors.code("LABEL.AMOUNT_UNREADABLE"));
   }
+  keepPetDoses(judged.candidate.formula, saved.formats);
   return {
     candidate: judged.candidate,
     status: codes.size ? ("review" as const) : judged.status,

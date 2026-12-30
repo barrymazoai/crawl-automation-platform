@@ -7,7 +7,7 @@ import type { MarketLabelRules } from "../../label/markets/market-rules.js";
 import { drugHeadingAliasesAllowed } from "./drug-label.js";
 import { compositionHeading, readsComposition } from "./composition-clause.js";
 import { ingredientHeadingAllowed, ingredientItemsAreRows } from "./label-structure.js";
-import { quotePetServing } from "./pet-serving.js";
+import { readPetText } from "./pet-text.js";
 
 /** Apply text-only heading aliases and replace a misleading completeness code with a precise row-role code. */
 export function textAssessmentCodes(
@@ -48,7 +48,7 @@ export function normalizeCompositionIngredients(
   // formats some label rules read (a German ingredient heading) named on the answer.
   Object.assign(candidate, labelFormatsOfCandidate(formats));
   rules.textCandidate(candidate, formats, request.text);
-  quotePetServing(candidate, formats);
+  readPetText(candidate, formats);
   if (candidate.ingredientsComplete && compositionIsTheIngredients(candidate)) {
     candidate.ingredientsComplete = false;
   }

@@ -1,5 +1,7 @@
 import { factsTextComplete, pageText, type FactsText } from "@crawl-automation/channels-core";
+import { amazonDepartment } from "./categories.js";
 import { textOf, type AmazonDocument, type AmazonElement } from "./dom.js";
+import { PET_SUPPLIES } from "./pet-department.js";
 
 const FACTS_HEADING =
   /^(?:supplement facts|nutrition facts|ingredients?|other ingredients?)\s*:?[\s]*$/i;
@@ -45,7 +47,28 @@ export function amazonFactsHtml(document: AmazonDocument): string | null {
     const rows = document.querySelectorAll("#productOverview_feature_div tr.po-ingredients");
     blocks.push(...[...rows].map((row) => row.outerHTML));
   }
-  return [...new Set(blocks)].join("\n") || null;
+  const described = petDescriptionFacts(document, blocks.join("\n"));
+  return [...new Set([...blocks, ...described])].join("\n") || null;
+}
+
+const DOSE = /\b\d[\d,.]*\s*(?:mg|mcg|µg|μg|g|iu|cfu|billion|million|ml)\b/i;
+const PET_ACTIVES =
+  /\bactive ingredients?\s*\(\s*per\b[^)]{1,40}\)\s*:.{5,1500}?(?=\s*\b(?:directions|inactive|cautions?|warnings?|ingredients)\b|$)/i;
+
+/**
+ * KAN-341 2026-12-30 (Liquid-Vet, 4 products of the trial): a pet product whose Ingredients section prints no amount
+ * may print its actives in the product description, "Active Ingredients (Per 1 Capful): 870 mg Allergi-Vet – A
+ * proprietary blend of MSM, Fish Oil, & Hyaluronic Acid". Only that sentence is label text; the rest is marketing.
+ */
+function petDescriptionFacts(document: AmazonDocument, facts: string): string[] {
+  if (amazonDepartment(document).department !== PET_SUPPLIES || DOSE.test(pageText(facts))) {
+    return [];
+  }
+  const actives = ["productDescription", "pqv-description"]
+    .map((id) => document.getElementById(id))
+    .map((element) => (element ? PET_ACTIVES.exec(textOf(element))?.[0] : undefined))
+    .find((text) => text && DOSE.test(text));
+  return actives ? [`<p>${actives.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`] : [];
 }
 
 function labelRequirements(text: string): string[] {

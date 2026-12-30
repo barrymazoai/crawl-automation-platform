@@ -16,6 +16,8 @@ test.each([
   ["Active Ingredients—Each 8 Tablets Contains:", "8 Tablets"],
   ["ONE SOFTGEL CONTAINS", "ONE SOFTGEL"],
   ["Guaranteed Analysis per Soft Chew (2g): Min.", "Soft Chew (2g)"],
+  ["Active Ingredients per scoop: 1 scoop = 1 tablespoon = 10 g (scoop included)", "scoop"],
+  ["Active Ingredients (Per 1 Capful):", "1 Capful"],
 ])("the serving of %j", (line, serving) => {
   expect(petServingIn(line)).toBe(serving);
 });

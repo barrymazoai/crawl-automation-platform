@@ -10,13 +10,16 @@ import type { LabelFormat } from "./label-formats.js";
 const LEAD =
   "^(?:(?:key\\s+|clean\\s+)?(?:active\\s+)?ingredients?|guaranteed\\s+analysis|maximum\\s+potency|amounts?)?[\\s:,–—-]*";
 const UNIT =
-  "(?:soft\\s*chews?|chews?|chewables?|tablets?|tabs?|capsules?|caplets?|gel\\s*caps?|soft\\s*gels?|scoops?|droppers?|drops?|pumps?|sprays?|packets?|pouch(?:es)?|sachets?|sticks?|bites?|gummies|gummy|treats?|pellets?|wafers?|biscuits?|teaspoons?|tsp|tablespoons?|tbsp|(?:fluid\\s+|fl\\.?\\s*)?(?:ounces?|oz)|ml|cc|grams?|gm|g)";
+  "(?:soft\\s*chews?|chews?|chewables?|tablets?|tabs?|capsules?|caplets?|gel\\s*caps?|soft\\s*gels?|scoops?|droppers?|drops?|capfuls?|pumps?|sprays?|packets?|pouch(?:es)?|sachets?|sticks?|bites?|gummies|gummy|treats?|pellets?|wafers?|biscuits?|teaspoons?|tsp|tablespoons?|tbsp|(?:fluid\\s+|fl\\.?\\s*)?(?:ounces?|oz)|ml|cc|grams?|gm|g)";
 const PACK = "(?:jar|container|bottle|bag|box|tub|canister|pail|kg|lbs?|pounds?|serving)";
 /** The printed basis: a unit within a few words, and no pack or body weight before it. */
 const BASIS = `(?:(?!\\b${PACK}\\b)[^:;*†|]){0,30}?(?:\\b|(?<=\\d))${UNIT}\\b[^:;*†|]{0,60}?`;
-/** What may follow the basis: punctuation, a "Min." column header, or (after a colon) a French translation. */
+/**
+ * What may follow the basis: punctuation, a "Min." column header, or (after a colon) a French translation or the
+ * basis converted ("per scoop: 1 scoop = 1 tablespoon = 10 g", B00O5EHQNG).
+ */
 const END =
-  "\\s*(?:unless\\s+otherwise\\s+(?:specified|stated))?\\s*(?:[.:*†]*(?:\\s*min\\.?)?|:\\s*\\/.*)\\s*$";
+  "\\s*(?:unless\\s+otherwise\\s+(?:specified|stated))?\\s*(?:[.:*†]*(?:\\s*min\\.?)?|:\\s*(?:\\/|\\d[^:=]*=).*)\\s*$";
 
 /** A line naming the basis of the amounts, group 1 being the basis as printed. */
 const PER_BASIS: readonly RegExp[] = [
